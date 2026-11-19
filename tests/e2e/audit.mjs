@@ -13,7 +13,7 @@ const BARBER_PAGES = ["/", "/socios", "/alertas", "/efectivo", "/cuenta"];
 const problems = [];
 
 async function run(user, pin, pages, vp, scheme) {
-  const ctx = await browser.newContext({ viewport: vp, colorScheme: scheme, locale: "es-AR", timezoneId: "America/Argentina/Buenos_Aires" });
+  const ctx = await browser.newContext({ viewport: vp, hasTouch: vp.width < 600, isMobile: vp.width < 600, colorScheme: scheme, locale: "es-AR", timezoneId: "America/Argentina/Buenos_Aires" });
   const page = await ctx.newPage();
   const errors = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
@@ -35,7 +35,7 @@ async function run(user, pin, pages, vp, scheme) {
       for (const el of document.querySelectorAll("button, a[href], summary, select, input:not([type=hidden]):not([type=file]):not([type=checkbox]):not([type=radio])")) {
         if (!vis(el) || el.closest("table.grid") || el.closest("nav.tabs")) continue;
         const r = el.getBoundingClientRect();
-        if (r.height < 40 && r.width < 200) out.small.push(`${el.tagName.toLowerCase()} "${(el.textContent || el.getAttribute("aria-label") || el.getAttribute("name") || "").trim().slice(0, 30)}" ${Math.round(r.width)}x${Math.round(r.height)}`);
+        if (window.innerWidth < 600 && r.height < 40 && r.width < 200) out.small.push(`${el.tagName.toLowerCase()} "${(el.textContent || el.getAttribute("aria-label") || el.getAttribute("name") || "").trim().slice(0, 30)}" ${Math.round(r.width)}x${Math.round(r.height)}`);
         const named = el.getAttribute("aria-label") || el.getAttribute("aria-labelledby") || (el.labels && el.labels.length) || el.textContent?.trim() || el.closest("label") || el.getAttribute("placeholder") || el.getAttribute("title");
         if (!named) out.nolabel.push(`${el.tagName.toLowerCase()}[${el.getAttribute("name") || el.getAttribute("type") || ""}]`);
       }
