@@ -159,6 +159,49 @@ export async function listExpenses(db: Db, p: { month: string; conceptId?: strin
   return { rows, summary };
 }
 
+export interface ExpenseHistory {
+  months: { month: string; total: number; byCategory: Record<Category, number> }[];
+  total: number;
+  byCategory: Record<Category, number>;
+  /** Concepto × mes, como la planilla anual: una fila por concepto con lo de cada mes y el total. */
+  byConcept: { concept: string; category: Category; perMonth: number[]; total: number }[];
+  /** Promedio mensual sobre los meses con gastos. */
+  average: number;
+}
+
+/** Totales de gastos de varios meses (por defecto los 12 que terminan en `toMonth`), por mes, por categoría y por concepto. */
+export async function expenseHistory(db: Db, toMonth: string, count = 12): Promise<ExpenseHistory> {
+  const shift = (m: string, n: number) => {
+    const [y, mo] = m.split("-").map(Number) as [number, number];
+    const d = new Date(Date.UTC(y, mo - 1 + n, 1));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  };
+  const months = Array.from({ length: count }, (_, i) => shift(toMonth, i - count + 1));
+  const idx = new Map(months.map((m, i) => [m, i]));
+  const rows = await db.expense.findMany({ where: { deletedAt: null, date: { gte: `${months[0]}-01`, lte: `${toMonth}-31` } }, include: { concept: true } });
+  const empty = (): Record<Category, number> => ({ VARIABLE: 0, ESTRUCTURA: 0, INVERSION: 0, REPOSICION: 0 });
+  const out: ExpenseHistory = { months: months.map((month) => ({ month, total: 0, byCategory: empty() })), total: 0, byCategory: empty(), byConcept: [], average: 0 };
+  const concepts = new Map<string, ExpenseHistory["byConcept"][number]>();
+  for (const e of rows) {
+    const i = idx.get(e.date.slice(0, 7));
+    if (i === undefined) continue;
+    const cat = e.concept.category as Category;
+    const m = out.months[i]!;
+    m.total += e.amount;
+    m.byCategory[cat] += e.amount;
+    out.total += e.amount;
+    out.byCategory[cat] += e.amount;
+    const c = concepts.get(e.concept.name) ?? { concept: e.concept.name, category: cat, perMonth: months.map(() => 0), total: 0 };
+    c.perMonth[i]! += e.amount;
+    c.total += e.amount;
+    concepts.set(e.concept.name, c);
+  }
+  out.byConcept = [...concepts.values()].sort((a, b) => b.total - a.total);
+  const withData = out.months.filter((m) => m.total > 0).length;
+  out.average = withData ? Math.round(out.total / withData) : 0;
+  return out;
+}
+
 export async function getReceipt(db: Db, id: string): Promise<string | null> {
   const e = await db.expense.findUnique({ where: { id }, select: { receiptData: true, deletedAt: true } });
   return e && !e.deletedAt ? e.receiptData : null;

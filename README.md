@@ -147,6 +147,7 @@ Para cada cuenta se ve lo que **debería entrar** (si nada se hubiera pagado en 
 
 ## Gastos
 
+- **Dos secciones:** *Cargar gastos* (la tabla, gastos fijos, otros ingresos y conceptos) y *Resumen*, armado como un **estado de resultados de gastos**: cada categoría (estructura, variables, inversiones, reposición) con sus conceptos, el subtotal de la categoría y el **TOTAL GASTOS**. Se ve el **mes** (contra el mes anterior, con la variación) o los **últimos 12 meses** (una columna por mes, total y promedio, y un gráfico por mes).
 - **Carga en tabla, como la planilla:** cada gasto es una fila con **fecha, concepto, monto, de dónde se pagó** (efectivo o una cuenta) y un detalle opcional. La primera fila es para cargar: se escribe y **Enter** lo guarda; la fila queda lista para el siguiente con la misma fecha y cuenta. El concepto se escribe (sugiere los existentes) y, si no existe, se crea como gasto variable. Las filas ya cargadas se corrigen en la misma celda (se guarda al salir) y se borran con ✕. Abajo, el total del mes.
 - Para cargar un gasto **con foto del comprobante** sigue el formulario de antes, en "Cargar un gasto con foto del comprobante".
 

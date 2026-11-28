@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { PrismaClient } from "@prisma/client";
-import { conceptByName, saveExpenseRow, listExpenseAccounts, addExpense, addExtraIncome, createConcept, createRecurring, deleteExpense, deleteExtraIncome, deleteRecurring, getReceipt, listExpenses, listExtraIncome, recurringStatus, setConceptActive, updateExpense } from "../src/services/expenses";
+import { expenseHistory, conceptByName, saveExpenseRow, listExpenseAccounts, addExpense, addExtraIncome, createConcept, createRecurring, deleteExpense, deleteExtraIncome, deleteRecurring, getReceipt, listExpenses, listExtraIncome, recurringStatus, setConceptActive, updateExpense } from "../src/services/expenses";
 import { syncAlerts } from "../src/services/alerts";
 import { DomainError, type Actor } from "../src/services/common";
 import { seedCore } from "../src/seed";
@@ -209,5 +209,25 @@ describe("carga tipo planilla: fecha, concepto, monto y de dónde se pagó", () 
     expect(await code(saveExpenseRow(db, { ...base, accountKey: "NOPE" }))).toBe("CUENTA_INVALIDA");
     await setConceptActive(db, { actor: ale, id: limpieza, active: false });
     expect(await code(saveExpenseRow(db, { ...base, concept: "limpieza" }))).toBe("CONCEPTO_INVALIDO"); // dado de baja: no se reactiva solo
+  });
+});
+
+describe("resumen de gastos tipo estado de resultados", () => {
+  it("suma por mes, por categoría y por concepto en los últimos meses, con promedio sobre los meses con gastos", async () => {
+    await addExpense(db, { actor: ale, date: "2026-09-10", conceptId: alquiler, amount: 700000, now: NOW });
+    await addExpense(db, { actor: ale, date: "2026-10-05", conceptId: alquiler, amount: 793000, now: NOW });
+    await addExpense(db, { actor: ale, date: "2026-10-06", conceptId: limpieza, amount: 15000, now: NOW });
+    await addExpense(db, { actor: ale, date: "2025-09-30", conceptId: luz, amount: 99, now: NOW }); // fuera de los 12 meses
+    const h = await expenseHistory(db, "2026-10", 12);
+    expect(h.months.length).toBe(12);
+    expect(h.months[0]!.month).toBe("2025-11");
+    expect(h.months.at(-1)).toMatchObject({ month: "2026-10", total: 808000 });
+    expect(h.months.at(-2)!.total).toBe(700000);
+    expect(h.total).toBe(1508000);
+    expect(h.byCategory).toMatchObject({ ESTRUCTURA: 1493000, VARIABLE: 15000 });
+    expect(h.average).toBe(754000);
+    expect(h.byConcept[0]).toMatchObject({ concept: "ALQUILER", total: 1493000 });
+    expect(h.byConcept[0]!.perMonth.slice(-2)).toEqual([700000, 793000]);
+    expect(h.byConcept.some((c) => c.concept === "LUZ")).toBe(false);
   });
 });

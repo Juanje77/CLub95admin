@@ -404,3 +404,19 @@ table.gtable td.acts .btn { min-height: 36px; min-width: 36px; padding: 0 8px; }
 table.gtable tfoot td { border-top: 2px solid var(--ink); padding: 8px; }
 table.gtable td:nth-child(1) { width: 140px; } table.gtable td:nth-child(2) { min-width: 160px; } table.gtable td:nth-child(3) { width: 130px; } table.gtable td:nth-child(4) { width: 190px; }
 @media (pointer: coarse) { table.gtable input, table.gtable select, table.gtable td.acts .btn { min-height: 44px; } }
+
+/* Pestañas como enlaces dentro de .seg */
+.seg a.segl { text-align: center; padding: 12px 6px; font-weight: 600; font-size: .92rem; text-decoration: none; color: var(--ink); }
+.seg a.segl[aria-current="page"] { background: var(--ink); color: var(--bg); }
+
+/* Estado de gastos (tipo estado de resultados) */
+table.eerr { width: 100%; border-collapse: collapse; font-size: .88rem; }
+table.eerr th { font-family: var(--mono); font-size: .7rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); background: var(--bg); padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+table.eerr td { padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.eerr .r { text-align: right; font-family: var(--mono); }
+table.eerr td:first-child { position: sticky; left: 0; background: var(--card); min-width: 170px; }
+table.eerr tr.sec td { font-family: var(--mono); font-weight: 800; text-transform: uppercase; font-size: .74rem; letter-spacing: .04em; background: var(--bg); padding-top: 10px; }
+table.eerr td.sub { padding-left: 20px; }
+table.eerr tr.subtot td { font-weight: 700; border-top: 1px solid var(--ink); }
+table.eerr tr.grand td { font-weight: 800; border-top: 3px double var(--ink); background: var(--bg); font-size: .95rem; }
+table.eerr td.tot { background: var(--bg); }

@@ -8,7 +8,7 @@ const BASE = process.env.BASE_URL ?? "http://localhost:3100";
 const OUT = "/tmp/club95-audit";
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
-const ADMIN_PAGES = ["/", "/socios", "/gastos", "/panel", "/alertas", "/mas", "/efectivo", "/cuentas", "/barberos", "/config", "/auditoria", "/cuenta", "/socios/importar", "/socios?vista=cajas"];
+const ADMIN_PAGES = ["/", "/socios", "/gastos", "/panel", "/alertas", "/mas", "/efectivo", "/cuentas", "/barberos", "/config", "/auditoria", "/cuenta", "/socios/importar", "/socios?vista=cajas", "/socios?vista=cobros", "/gastos?vista=resumen", "/gastos?vista=resumen&rango=anio"];
 const BARBER_PAGES = ["/", "/socios", "/alertas", "/efectivo", "/cuenta"];
 const problems = [];
 

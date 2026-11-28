@@ -3,10 +3,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { removeExtraIncome, removeRecurring, saveConcept, saveExpense, saveExtraIncome, saveRecurring, toggleConcept } from "../app/actions";
-import { formatARS, formatDate, monthLabel } from "../domain/money";
+import { formatARS, formatDate } from "../domain/money";
 import { compressToJpeg } from "../lib/image";
-import type { Category, ExpenseListRow, ExpenseSummary, RecurringRow } from "../services/expenses";
-import { HBars } from "./Charts";
+import type { Category, ExpenseListRow, RecurringRow } from "../services/expenses";
 import GastosTabla from "./GastosTabla";
 import { useAction } from "./useAction";
 
@@ -25,14 +24,12 @@ interface Props {
   conceptFilter: string;
   concepts: ConceptView[];
   rows: ExpenseListRow[];
-  summary: ExpenseSummary;
   recurring: RecurringRow[];
   extra: ExtraView[];
   /** Conceptos más usados (ids), para los botones de carga rápida. */
   topConcepts: string[];
   /** Cuentas con las que se puede pagar (la de efectivo primero). */
   accounts: { key: string; label: string }[];
-  prevTotal: number;
 }
 
 function ConceptSelect({ concepts, value, onChange }: { concepts: ConceptView[]; value: string; onChange: (v: string) => void }) {
@@ -158,12 +155,6 @@ export default function GastosClient(p: Props) {
 
   return (
     <>
-      <div className="monthnav">
-        <Link className="btn" href={`/gastos?mes=${p.prevMonth}`} aria-label="Mes anterior">←</Link>
-        <h1 style={{ textTransform: "capitalize" }}>Gastos · {monthLabel(p.month)}</h1>
-        <Link className="btn" href={`/gastos?mes=${p.nextMonth}`} aria-label="Mes siguiente">→</Link>
-      </div>
-
       <h2>Gastos del mes <span className="muted" style={{ textTransform: "none", letterSpacing: 0 }}>· fecha, concepto, monto y de dónde se pagó</span></h2>
       <div className="row" style={{ marginBottom: 6 }}>
         <label className="field" style={{ margin: 0, flex: "0 1 260px" }}>
@@ -205,32 +196,6 @@ export default function GastosClient(p: Props) {
           </ul>
         </>
       )}
-
-      <h2>Resumen del mes</h2>
-      <div className="card">
-        <div className="muted">Total del mes</div>
-        <div className="diff" style={{ fontSize: "1.8rem" }}>{formatARS(p.summary.total)}</div>
-        <div className="muted">
-          {p.prevTotal > 0
-            ? `${p.summary.total >= p.prevTotal ? "+" : "−"}${formatARS(Math.abs(p.summary.total - p.prevTotal))} contra ${monthLabel(p.prevMonth)} (${formatARS(p.prevTotal)})`
-            : `Sin gastos cargados en ${monthLabel(p.prevMonth)}`}
-        </div>
-        <h3 style={{ margin: "12px 0 6px" }}>Por categoría</h3>
-        <HBars ariaLabel="Gastos del mes por categoría" items={CAT_ORDER.map((c) => ({ label: CAT_LABEL[c], value: p.summary.byCategory[c] }))} />
-        {p.summary.byAccount.length > 0 && (
-          <>
-            <h3 style={{ margin: "12px 0 6px" }}>Con qué se pagó</h3>
-            <HBars ariaLabel="Gastos del mes según con qué se pagaron" items={p.summary.byAccount.map((a) => ({ label: a.label, value: a.total }))} />
-          </>
-        )}
-        {p.summary.byConcept.length > 0 && (
-          <>
-            <h3 style={{ margin: "12px 0 6px" }}>Por concepto</h3>
-            <HBars ariaLabel="Gastos del mes por concepto" items={p.summary.byConcept.map((c) => ({ label: c.concept, value: c.total, hint: `${c.count} carga${c.count === 1 ? "" : "s"}` }))} />
-          </>
-        )}
-        <p className="muted" style={{ margin: "10px 0 0" }}>Estos gastos ya se descuentan en el resultado del <Link href={`/panel?mes=${p.month}`}>panel del dueño</Link> (la reposición de mercadería se muestra aparte).</p>
-      </div>
 
       <h2>Otros ingresos (publicidad, alquiler de yerba…)</h2>
       <div className="card">

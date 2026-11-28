@@ -219,7 +219,8 @@ await nAmount.fill("793000");
 await nAmount.press("Enter");
 await page.getByText("Gasto cargado.").first().waitFor();
 await page.getByText("Cargado ✓").waitFor();
-check(/Total del mes\s*\$ 793\.000/.test(await page.locator("body").innerText()), "el gasto fijo queda cargado y suma al total del mes");
+await page.waitForFunction(() => /Total \(1\)\s*\$ 793\.000/.test(document.querySelector("table.gtable tfoot")?.textContent ?? ""));
+check(true, "el gasto fijo queda cargado y suma al total del mes");
 // Carga tipo planilla: fecha, concepto, monto, de dónde se pagó y detalle; Enter guarda
 await nConcept.fill("limpieza");
 await nAmount.fill("15000");
@@ -276,6 +277,17 @@ await page.getByLabel("Ver solo un concepto").selectOption({ label: "Todos" });
 await page.waitForURL((u) => !/concepto=/.test(u.toString()));
 await gt.getByRole("button", { name: "Borrar CAFE OFICINA" }).click();
 await gt.getByLabel("Concepto de CAFE OFICINA").waitFor({ state: "detached" });
+// Resumen: estado de gastos por categoría y concepto, del mes y de los últimos 12 meses
+await page.getByRole("link", { name: "Resumen", exact: true }).click();
+await page.getByRole("table", { name: "Estado de gastos" }).waitFor();
+const eerr = await page.getByRole("table", { name: "Estado de gastos" }).innerText();
+check(/Gastos de estructura/i.test(eerr) && /ALQUILER/.test(eerr) && /TOTAL GASTOS[\s\S]*793\.000/.test(eerr), "el resumen muestra el estado de gastos: categorías, conceptos, subtotales y total");
+await page.getByRole("link", { name: "Últimos 12 meses" }).click();
+await page.waitForURL(/rango=anio/);
+check(/Promedio/i.test(await page.getByRole("table", { name: "Estado de gastos" }).innerText()), "el resumen de 12 meses tiene una columna por mes, total y promedio");
+await shot("gastos-resumen");
+await page.getByRole("link", { name: "Cargar gastos" }).click();
+await page.locator("table.gtable").waitFor();
 const extra = page.locator("h2", { hasText: "Otros ingresos" }).locator("xpath=following-sibling::div[1]");
 await extra.getByLabel("Monto ($)").fill("120000");
 await extra.getByRole("button", { name: "Agregar ingreso" }).click();
