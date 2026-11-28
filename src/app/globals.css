@@ -426,3 +426,50 @@ table.eerr td.sub { padding-left: 20px; }
 table.eerr tr.subtot td { font-weight: 700; border-top: 1px solid var(--ink); }
 table.eerr tr.grand td { font-weight: 800; border-top: 3px double var(--ink); background: var(--bg); font-size: .95rem; }
 table.eerr td.tot { background: var(--bg); }
+
+/* ===== Tema oscuro fijo, estilo sistema (siempre, sin depender del teléfono) ===== */
+:root, :root:not([data-theme="light"]) {
+  color-scheme: dark;
+  --bg: #0b0c0d;
+  --card: #141618;
+  --ink: #e6e4e0;
+  --muted: #9b9892;
+  --line: #2b2e32;
+  --brand: #e6e4e0;
+  --gold: #ff4701;
+  --ok: #4fc38a;
+  --warn: #f2b14a;
+  --err: #ff7b72;
+  --ok-bg: #0f2a1c;
+  --warn-bg: #33260b;
+  --err-bg: #3a1512;
+  --viz-1: #3d8ef0;
+  --viz-neg: #ff7b72;
+}
+body { background: var(--bg); color: var(--ink); }
+.toast.ok, .toast.err, nav.tabs .badge, .pbadge { color: #0b0c0d; }
+.btn.primary, .big { background: var(--gold); border-color: var(--gold); color: #0b0c0d; }
+.btn.primary:hover { background: #ff6a33; border-color: #ff6a33; }
+.btn.primary:disabled, .big:disabled { background: #4a2414; border-color: #4a2414; color: #a0796a; }
+.card:hover { border-color: #3d4146; }
+nav.tabs { background: #101113; border-color: var(--line); }
+nav.tabs a[aria-current="page"] { background: #1c1f22; color: var(--ink); }
+nav.tabs a[aria-current="page"] .ico { color: var(--gold); }
+header.top { border-bottom: 1px solid var(--line); }
+h1 { color: var(--ink); }
+h2 { color: var(--muted); }
+h2::before { content: "▌"; color: var(--gold); margin-right: 6px; }
+.num { color: var(--ink); }
+input, select, textarea { background: #0f1113; color: var(--ink); }
+input::placeholder, textarea::placeholder { color: #5f5d59; }
+.drawer { background: var(--bg); border: 1px solid var(--line); }
+table.grid th, table.grid td { background: var(--card); }
+table.grid thead th, table.eerr th, table.gtable th { background: #101113; }
+table.eerr td:first-child { background: var(--card); }
+table.gtable tr.newrow td { background: #1f1509; }
+table.gtable tr.newrow input, table.gtable tr.newrow select { background: #0f1113; }
+::selection { background: var(--gold); color: #0b0c0d; }
+@media print {
+  :root, :root:not([data-theme="light"]) { color-scheme: light; --bg: #fff; --card: #fff; --ink: #000; --muted: #444; --line: #bbb; }
+  h2::before { content: none; }
+}
