@@ -8,7 +8,7 @@ const BASE = process.env.BASE_URL ?? "http://localhost:3100";
 const OUT = "/tmp/club95-audit";
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
-const ADMIN_PAGES = ["/", "/socios", "/gastos", "/panel", "/alertas", "/mas", "/efectivo", "/cuentas", "/barberos", "/config", "/auditoria", "/cuenta", "/socios/importar", "/socios?vista=cajas", "/socios?vista=cobros", "/gastos?vista=resumen", "/gastos?vista=resumen&rango=anio"];
+const ADMIN_PAGES = ["/", "/socios", "/gastos", "/panel", "/alertas", "/mas", "/efectivo", "/cuentas", "/barberos", "/config", "/auditoria", "/cuenta", "/socios/importar", "/socios?vista=cajas", "/socios?vista=cobros", "/resumen", "/resumen?rango=anio"];
 const BARBER_PAGES = ["/", "/socios", "/alertas", "/efectivo", "/cuenta"];
 const problems = [];
 
@@ -44,6 +44,10 @@ async function run(user, pin, pages, vp, scheme) {
         const r = el.getBoundingClientRect();
         if (r.right > window.innerWidth + 2 && el.children.length === 0 && el.textContent?.trim()) out.clipped.push(`${el.tagName.toLowerCase()} "${el.textContent.trim().slice(0, 30)}"`);
       }
+      for (const a of document.querySelectorAll("nav.tabs a")) {
+        const r = a.getBoundingClientRect();
+        if (r.right > window.innerWidth + 1 || r.bottom > window.innerHeight + 1) out.clipped.push(`pestaña "${a.textContent?.trim()}" fuera de la pantalla`);
+      }
       return out;
     });
     if (r.hscroll) problems.push(`${tag}: scroll horizontal de la página`);
@@ -71,7 +75,7 @@ for (const vp of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
   await page.fill('input[name="pin"]', "4444");
   await page.click('button[type="submit"]');
   await page.waitForURL(BASE + "/");
-  for (const p of ["/panel", "/gastos", "/barberos", "/cuentas", "/config", "/auditoria", "/mas"]) {
+  for (const p of ["/panel", "/gastos", "/resumen", "/barberos", "/cuentas", "/config", "/auditoria", "/mas"]) {
     await page.goto(BASE + p);
     if (new URL(page.url()).pathname === p) problems.push(`lucio puede abrir ${p}`);
   }

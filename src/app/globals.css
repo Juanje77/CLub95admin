@@ -384,8 +384,14 @@ table.grid thead th, table.stmt thead th, table.mini thead th, table.cuenta thea
   input, select, textarea { min-height: 38px; padding: 8px 10px; }
   .seg button { min-height: 40px; padding: 8px; }
   .ptab { min-height: 38px; padding: 6px 12px; }
-  nav.tabs a { padding: 10px 12px; }
   main:not(.wide) { padding-top: 12px; }
+}
+@media (pointer: fine) and (min-width: 900px) { nav.tabs a { padding: 10px 12px; } }
+/* Barra de abajo: con 7 secciones cada pestaña se achica antes que salirse de la pantalla */
+@media (max-width: 899px) {
+  nav.tabs .inner { grid-auto-columns: minmax(0, 1fr); }
+  nav.tabs a { min-width: 0; padding-left: 0; padding-right: 0; overflow: hidden; }
+  nav.tabs a .lbl { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .62rem; letter-spacing: 0; }
 }
 
 /* Tabla de gastos (carga tipo planilla) */

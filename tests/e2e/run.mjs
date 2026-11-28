@@ -278,7 +278,8 @@ await page.waitForURL((u) => !/concepto=/.test(u.toString()));
 await gt.getByRole("button", { name: "Borrar CAFE OFICINA" }).click();
 await gt.getByLabel("Concepto de CAFE OFICINA").waitFor({ state: "detached" });
 // Resumen: estado de gastos por categoría y concepto, del mes y de los últimos 12 meses
-await page.getByRole("link", { name: "Resumen", exact: true }).click();
+await page.getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: "Resumen" }).click();
+await page.getByRole("heading", { name: new RegExp(`Resumen de gastos · ${MES}`, "i") }).waitFor();
 await page.getByRole("table", { name: "Estado de gastos" }).waitFor();
 const eerr = await page.getByRole("table", { name: "Estado de gastos" }).innerText();
 check(/Gastos de estructura/i.test(eerr) && /ALQUILER/.test(eerr) && /TOTAL GASTOS[\s\S]*793\.000/.test(eerr), "el resumen muestra el estado de gastos: categorías, conceptos, subtotales y total");
@@ -286,7 +287,7 @@ await page.getByRole("link", { name: "Últimos 12 meses" }).click();
 await page.waitForURL(/rango=anio/);
 check(/Promedio/i.test(await page.getByRole("table", { name: "Estado de gastos" }).innerText()), "el resumen de 12 meses tiene una columna por mes, total y promedio");
 await shot("gastos-resumen");
-await page.getByRole("link", { name: "Cargar gastos" }).click();
+await page.getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: "Gastos" }).click();
 await page.locator("table.gtable").waitFor();
 const extra = page.locator("h2", { hasText: "Otros ingresos" }).locator("xpath=following-sibling::div[1]");
 await extra.getByLabel("Monto ($)").fill("120000");

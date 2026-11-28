@@ -1,42 +1,28 @@
 import Link from "next/link";
-import GastosResumen from "../../components/GastosResumen";
 import GastosClient, { type ConceptView, type ExtraView } from "../../components/GastosClient";
 import Shell from "../../components/Shell";
 import { monthLabel, shiftMonth, todayBA } from "../../domain/money";
 import { requireAdmin } from "../../lib/auth";
 import { db } from "../../lib/db";
-import { expenseHistory, listExpenseAccounts, listExpenses, listExtraIncome, recurringStatus, type Category } from "../../services/expenses";
+import { listExpenseAccounts, listExpenses, listExtraIncome, recurringStatus, type Category } from "../../services/expenses";
 
 export const dynamic = "force-dynamic";
 
-export default async function GastosPage({ searchParams }: { searchParams: Promise<{ mes?: string; concepto?: string; vista?: string; rango?: string }> }) {
+export default async function GastosPage({ searchParams }: { searchParams: Promise<{ mes?: string; concepto?: string }> }) {
   const user = await requireAdmin();
   const sp = await searchParams;
   const today = todayBA();
   const month = sp.mes && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.mes) ? sp.mes : today.slice(0, 7);
-  const resumen = sp.vista === "resumen";
-  const q = (m: string) => `/gastos?mes=${m}${resumen ? `&vista=resumen${sp.rango === "anio" ? "&rango=anio" : ""}` : ""}`;
   const header = (
     <>
       <div className="monthnav">
-        <Link className="btn" href={q(shiftMonth(month, -1))} aria-label="Mes anterior">←</Link>
+        <Link className="btn" href={`/gastos?mes=${shiftMonth(month, -1)}`} aria-label="Mes anterior">←</Link>
         <h1>Gastos · <span style={{ textTransform: "capitalize" }}>{monthLabel(month)}</span></h1>
-        <Link className="btn" href={q(shiftMonth(month, 1))} aria-label="Mes siguiente">→</Link>
+        <Link className="btn" href={`/gastos?mes=${shiftMonth(month, 1)}`} aria-label="Mes siguiente">→</Link>
       </div>
-      <nav className="seg" aria-label="Sección de gastos" style={{ margin: "6px 0 10px" }}>
-        <Link href={`/gastos?mes=${month}`} aria-current={!resumen ? "page" : undefined} className="segl">Cargar gastos</Link>
-        <Link href={`/gastos?mes=${month}&vista=resumen`} aria-current={resumen ? "page" : undefined} className="segl">Resumen</Link>
-      </nav>
+      <p className="muted" style={{ margin: "4px 0 8px" }}>El estado de gastos del mes y de los últimos 12 meses está en <Link href={`/resumen?mes=${month}`}>Resumen</Link>.</p>
     </>
   );
-  if (resumen) {
-    return (
-      <Shell user={user}>
-        {header}
-        <GastosResumen h={await expenseHistory(db, month, 12)} month={month} rango={sp.rango === "anio" ? "anio" : "mes"} />
-      </Shell>
-    );
-  }
   const since = shiftMonth(month, -2) + "-01";
   const [{ rows }, recent, concepts, recurring, extra, accounts] = await Promise.all([
     listExpenses(db, { month, conceptId: sp.concepto || undefined }),

@@ -43,8 +43,8 @@ export default function GastosResumen({ h, month, rango }: { h: ExpenseHistory; 
   return (
     <>
       <nav className="seg" aria-label="Período del resumen" style={{ margin: "6px 0 10px", maxWidth: 520 }}>
-        <Link href={`/gastos?mes=${month}&vista=resumen`} aria-current={rango === "mes" ? "page" : undefined} className="segl">Mes ({monthLabel(month)})</Link>
-        <Link href={`/gastos?mes=${month}&vista=resumen&rango=anio`} aria-current={rango === "anio" ? "page" : undefined} className="segl">Últimos 12 meses</Link>
+        <Link href={`/resumen?mes=${month}`} aria-current={rango === "mes" ? "page" : undefined} className="segl">Mes ({monthLabel(month)})</Link>
+        <Link href={`/resumen?mes=${month}&rango=anio`} aria-current={rango === "anio" ? "page" : undefined} className="segl">Últimos 12 meses</Link>
       </nav>
 
       <div className="kpis">
