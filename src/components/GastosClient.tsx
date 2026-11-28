@@ -2,11 +2,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { editExpense, removeExpense, removeExtraIncome, removeRecurring, saveConcept, saveExpense, saveExtraIncome, saveRecurring, toggleConcept } from "../app/actions";
+import { removeExtraIncome, removeRecurring, saveConcept, saveExpense, saveExtraIncome, saveRecurring, toggleConcept } from "../app/actions";
 import { formatARS, formatDate, monthLabel } from "../domain/money";
 import { compressToJpeg } from "../lib/image";
 import type { Category, ExpenseListRow, ExpenseSummary, RecurringRow } from "../services/expenses";
 import { HBars } from "./Charts";
+import GastosTabla from "./GastosTabla";
 import { useAction } from "./useAction";
 
 const num = (s: string) => Number(s.replace(/[^\d]/g, "")) || 0;
@@ -138,41 +139,6 @@ function NewExpenseForm({ concepts, topConcepts, accounts, today, preset }: { co
   );
 }
 
-function ExpenseRowView({ r, concepts, accounts, today, onRemove }: { r: ExpenseListRow; concepts: ConceptView[]; accounts: { key: string; label: string }[]; today: string; onRemove: (id: string) => void }) {
-  const [date, setDate] = useState(r.date);
-  const [conceptId, setConceptId] = useState(r.conceptId);
-  const [amount, setAmount] = useState(String(r.amount));
-  const [description, setDescription] = useState(r.description ?? "");
-  const [accountKey, setAccountKey] = useState(r.accountKey ?? "");
-  const { pending, run, toast } = useAction();
-  return (
-    <li style={{ display: "block" }}>
-      <div className="row spread">
-        <span>
-          <b>{r.concept}</b> <span className="muted">· {formatDate(r.date)} · {r.accountLabel ?? "sin indicar con qué se pagó"}{r.description ? ` · ${r.description}` : ""}</span>
-          {r.hasReceipt && <> <a href={`/api/comprobante/${r.id}`} target="_blank" rel="noreferrer" aria-label="Ver comprobante">📎</a></>}
-        </span>
-        <span className="num">{formatARS(r.amount)}</span>
-      </div>
-      <details>
-        <summary className="muted">Editar o borrar</summary>
-        <form onSubmit={(e) => { e.preventDefault(); run(() => editExpense({ id: r.id, date, conceptId, amount: num(amount), description, accountKey: accountKey || null })); }}>
-          <label className="field"><span>Fecha</span><input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} /></label>
-          <label className="field"><span>Concepto</span><ConceptSelect concepts={concepts} value={conceptId} onChange={setConceptId} /></label>
-          <label className="field"><span>Monto ($)</span><input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
-          <label className="field"><span>Descripción</span><input value={description} onChange={(e) => setDescription(e.target.value)} /></label>
-          <label className="field"><span>Con qué se pagó</span><select value={accountKey} onChange={(e) => setAccountKey(e.target.value)}><option value="">Sin indicar</option>{accounts.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
-          <div className="row">
-            <button className="btn primary" type="submit" disabled={pending || num(amount) <= 0}>Guardar cambios</button>
-            <button className="btn danger" type="button" disabled={pending} onClick={() => { if (confirm("¿Borrar este gasto? Queda registrado quién lo borró.")) onRemove(r.id); }}>Borrar</button>
-          </div>
-        </form>
-        {toast}
-      </details>
-    </li>
-  );
-}
-
 export default function GastosClient(p: Props) {
   const router = useRouter();
   const [preset, setPreset] = useState({ conceptId: "", amount: "", n: 0 });
@@ -198,8 +164,27 @@ export default function GastosClient(p: Props) {
         <Link className="btn" href={`/gastos?mes=${p.nextMonth}`} aria-label="Mes siguiente">→</Link>
       </div>
 
-      <h2>Cargar un gasto</h2>
-      <NewExpenseForm concepts={p.concepts} topConcepts={p.topConcepts} accounts={p.accounts} today={p.today} preset={preset} />
+      <h2>Gastos del mes <span className="muted" style={{ textTransform: "none", letterSpacing: 0 }}>· fecha, concepto, monto y de dónde se pagó</span></h2>
+      <div className="row" style={{ marginBottom: 6 }}>
+        <label className="field" style={{ margin: 0, flex: "0 1 260px" }}>
+          <span>Ver solo un concepto</span>
+          <select value={p.conceptFilter} onChange={(e) => router.push(`/gastos?mes=${p.month}${e.target.value ? `&concepto=${e.target.value}` : ""}`)}>
+            <option value="">Todos</option>
+            {p.concepts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </label>
+      </div>
+      <GastosTabla
+        rows={p.rows}
+        concepts={p.concepts.filter((c) => c.active).map((c) => c.name)}
+        accounts={p.accounts}
+        today={p.today}
+        preset={{ concept: p.concepts.find((c) => c.id === preset.conceptId)?.name ?? "", amount: preset.amount, n: preset.n }}
+      />
+      <details style={{ marginTop: 10 }}>
+        <summary className="muted">Cargar un gasto con foto del comprobante</summary>
+        <NewExpenseForm concepts={p.concepts} topConcepts={p.topConcepts} accounts={p.accounts} today={p.today} preset={{ conceptId: "", amount: "", n: 0 }} />
+      </details>
 
       {p.recurring.length > 0 && (
         <>
@@ -211,7 +196,7 @@ export default function GastosClient(p: Props) {
                 {r.done ? (
                   <span className="chip ok">Cargado ✓</span>
                 ) : (
-                  <button className={`btn ${r.due ? "primary" : ""}`} onClick={() => { setPreset({ conceptId: r.conceptId, amount: r.amount ? String(r.amount) : "", n: preset.n + 1 }); document.getElementById("nuevo-gasto")?.scrollIntoView({ behavior: "smooth" }); }}>
+                  <button className={`btn ${r.due ? "primary" : ""}`} onClick={() => { setPreset({ conceptId: r.conceptId, amount: r.amount ? String(r.amount) : "", n: preset.n + 1 }); document.querySelector("table.gtable")?.scrollIntoView({ behavior: "smooth" }); }}>
                     {r.due ? "Cargar ⚠" : "Cargar"}
                   </button>
                 )}
@@ -246,19 +231,6 @@ export default function GastosClient(p: Props) {
         )}
         <p className="muted" style={{ margin: "10px 0 0" }}>Estos gastos ya se descuentan en el resultado del <Link href={`/panel?mes=${p.month}`}>panel del dueño</Link> (la reposición de mercadería se muestra aparte).</p>
       </div>
-
-      <h2>Gastos cargados</h2>
-      <label className="field">
-        <span>Filtrar por concepto</span>
-        <select value={p.conceptFilter} onChange={(e) => router.push(`/gastos?mes=${p.month}${e.target.value ? `&concepto=${e.target.value}` : ""}`)}>
-          <option value="">Todos</option>
-          {p.concepts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-      </label>
-      <ul className="list card" style={{ padding: "4px 14px" }}>
-        {p.rows.map((r) => <ExpenseRowView key={r.id} r={r} concepts={p.concepts} accounts={p.accounts} today={p.today} onRemove={(id) => run(() => removeExpense({ id }))} />)}
-        {p.rows.length === 0 && <li className="muted">No hay gastos cargados {p.conceptFilter ? "de ese concepto " : ""}este mes.</li>}
-      </ul>
 
       <h2>Otros ingresos (publicidad, alquiler de yerba…)</h2>
       <div className="card">

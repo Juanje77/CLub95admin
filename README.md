@@ -147,6 +147,9 @@ Para cada cuenta se ve lo que **debería entrar** (si nada se hubiera pagado en 
 
 ## Gastos
 
+- **Carga en tabla, como la planilla:** cada gasto es una fila con **fecha, concepto, monto, de dónde se pagó** (efectivo o una cuenta) y un detalle opcional. La primera fila es para cargar: se escribe y **Enter** lo guarda; la fila queda lista para el siguiente con la misma fecha y cuenta. El concepto se escribe (sugiere los existentes) y, si no existe, se crea como gasto variable. Las filas ya cargadas se corrigen en la misma celda (se guarda al salir) y se borran con ✕. Abajo, el total del mes.
+- Para cargar un gasto **con foto del comprobante** sigue el formulario de antes, en "Cargar un gasto con foto del comprobante".
+
 - **Lista cerrada de conceptos** administrable (reemplaza al control "MAL CARGADO EL CONCEPTO"), con categoría: variable, estructura, inversión o reposición.
 - Alta rápida con fecha, concepto, monto, descripción y **foto del comprobante** (se reduce en el celular antes de subirla; solo la ve admin/dueño).
 - **¿Con qué se pagó?**: al cargar (y al editar) un gasto se elige efectivo o una de las cuentas (recuerda la última usada). Se ve en el listado, en el dashboard de Gastos y del Panel, y en **Cuentas bancarias** cada gasto figura como "Gastos pagados desde esta cuenta" (resta de lo que queda); los de efectivo se descuentan del **efectivo acumulado en la caja** (pantalla Efectivo, aparecen como "Gasto pagado en efectivo") y se muestran aparte en Cuentas. Los gastos viejos quedan "sin indicar".

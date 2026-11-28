@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { PrismaClient } from "@prisma/client";
-import { listExpenseAccounts, addExpense, addExtraIncome, createConcept, createRecurring, deleteExpense, deleteExtraIncome, deleteRecurring, getReceipt, listExpenses, listExtraIncome, recurringStatus, setConceptActive, updateExpense } from "../src/services/expenses";
+import { conceptByName, saveExpenseRow, listExpenseAccounts, addExpense, addExtraIncome, createConcept, createRecurring, deleteExpense, deleteExtraIncome, deleteRecurring, getReceipt, listExpenses, listExtraIncome, recurringStatus, setConceptActive, updateExpense } from "../src/services/expenses";
 import { syncAlerts } from "../src/services/alerts";
 import { DomainError, type Actor } from "../src/services/common";
 import { seedCore } from "../src/seed";
@@ -183,5 +183,31 @@ describe("con qué se pagó", () => {
     expect(summary.byAccount.find((b) => b.key === "BRUBANK_JUAN")?.total).toBe(5000);
     await updateExpense(db, { actor: ale, id: e.id, accountKey: null, now: NOW });
     expect((await db.expense.findUniqueOrThrow({ where: { id: e.id } })).accountKey).toBeNull();
+  });
+});
+
+describe("carga tipo planilla: fecha, concepto, monto y de dónde se pagó", () => {
+  it("carga por nombre de concepto (sin importar mayúsculas) y crea el concepto si no existe", async () => {
+    await db.paymentAccount.upsert({ where: { key: "EFECTIVO" }, update: {}, create: { key: "EFECTIVO", name: "Efectivo", kind: "EFECTIVO" } });
+    const a = await saveExpenseRow(db, { actor: ale, date: "2026-10-05", concept: "luz", amount: 125000, accountKey: "EFECTIVO", now: NOW });
+    expect(a.conceptId).toBe(luz);
+    const b = await saveExpenseRow(db, { actor: ale, date: "2026-10-05", concept: "  café  oficina ", amount: 3000, accountKey: "EFECTIVO", now: NOW });
+    const cafe = await db.expenseConcept.findUniqueOrThrow({ where: { id: b.conceptId } });
+    expect(cafe).toMatchObject({ name: "CAFÉ OFICINA", category: "VARIABLE", active: true });
+    expect((await conceptByName(db, { actor: ale, name: "Café Oficina" })).id).toBe(cafe.id); // no lo duplica
+  });
+
+  it("corrige una fila ya cargada (concepto, monto, cuenta) y valida", async () => {
+    await db.paymentAccount.upsert({ where: { key: "EFECTIVO" }, update: {}, create: { key: "EFECTIVO", name: "Efectivo", kind: "EFECTIVO" } });
+    const e = await saveExpenseRow(db, { actor: ale, date: "2026-10-05", concept: "LUZ", amount: 1000, accountKey: "EFECTIVO", now: NOW });
+    await saveExpenseRow(db, { actor: ale, id: e.id, date: "2026-10-06", concept: "limpieza", amount: 2000, accountKey: null, description: "x", now: NOW });
+    expect(await db.expense.findUniqueOrThrow({ where: { id: e.id } })).toMatchObject({ date: "2026-10-06", conceptId: limpieza, amount: 2000, accountKey: null, description: "x" });
+    const base = { actor: ale, date: "2026-10-05", concept: "LUZ", amount: 1000, accountKey: null, now: NOW };
+    expect(await code(saveExpenseRow(db, { ...base, actor: lucio }))).toBe("SOLO_ADMIN");
+    expect(await code(saveExpenseRow(db, { ...base, concept: "  " }))).toBe("CONCEPTO_INVALIDO");
+    expect(await code(saveExpenseRow(db, { ...base, amount: 0 }))).toBe("MONTO_INVALIDO");
+    expect(await code(saveExpenseRow(db, { ...base, accountKey: "NOPE" }))).toBe("CUENTA_INVALIDA");
+    await setConceptActive(db, { actor: ale, id: limpieza, active: false });
+    expect(await code(saveExpenseRow(db, { ...base, concept: "limpieza" }))).toBe("CONCEPTO_INVALIDO"); // dado de baja: no se reactiva solo
   });
 });

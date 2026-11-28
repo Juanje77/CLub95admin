@@ -14,7 +14,7 @@ import { addBarberPayment, setBarberOpening, voidBarberPayment } from "../servic
 import { addFundEntry, voidFundEntry } from "../services/memberfunds";
 import { applySociosImport, parseSociosSheet, planSociosImport, readSociosWorkbook, sociosSheets } from "../import/socios";
 import { addMemberPrice, adjustMember, copySessionsFromPreviousMonth, createMember, deleteMembers, registerPayment, setAttendance, editPayment, setMembersTiming, setPaymentsPeriod, setPaymentPeriod, setMemberSessions, updateMember, voidLedgerEntry } from "../services/members";
-import { addExpense, addExtraIncome, createConcept, createRecurring, deleteExpense, deleteExtraIncome, deleteRecurring, setConceptActive, updateExpense } from "../services/expenses";
+import { saveExpenseRow, addExpense, addExtraIncome, createConcept, createRecurring, deleteExpense, deleteExtraIncome, deleteRecurring, setConceptActive, updateExpense } from "../services/expenses";
 import { addBarberRule, addProductPrice, addTariff, adjustStock, changeOwnPin, createBarber, createProduct, resetPin, setUserActive, updateProductSettings } from "../services/admin";
 
 export type ActionResult = { ok: true; message?: string; data?: unknown } | { ok: false; error: string };
@@ -200,6 +200,13 @@ export async function saveExpense(p: { date: string; conceptId: string; amount: 
   return run(async (actor) => {
     await addExpense(db, { actor, ...p, amount: int(p.amount) });
     return "Gasto cargado.";
+  });
+}
+
+export async function saveExpenseRowAction(p: { id?: string; date: string; concept: string; amount: number; accountKey: string | null; description: string }) {
+  return run(async (actor) => {
+    await saveExpenseRow(db, { actor, ...p, amount: int(p.amount) });
+    return p.id ? "Gasto actualizado." : "Gasto cargado.";
   });
 }
 

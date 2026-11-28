@@ -387,3 +387,20 @@ table.grid thead th, table.stmt thead th, table.mini thead th, table.cuenta thea
   nav.tabs a { padding: 10px 12px; }
   main:not(.wide) { padding-top: 12px; }
 }
+
+/* Tabla de gastos (carga tipo planilla) */
+table.gtable { width: 100%; border-collapse: collapse; font-size: .9rem; min-width: 720px; }
+table.gtable th { text-align: left; font-family: var(--mono); font-size: .7rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); background: var(--bg); padding: 6px 8px; border-bottom: 1px solid var(--line); }
+table.gtable td { border-bottom: 1px solid var(--line); padding: 2px 4px; vertical-align: middle; }
+table.gtable .r { text-align: right; }
+table.gtable input, table.gtable select { min-height: 36px; padding: 4px 8px; border: 1px solid transparent; background: transparent; width: 100%; font-size: .9rem; }
+table.gtable input:hover, table.gtable select:hover { border-color: var(--line); }
+table.gtable input.r { font-family: var(--mono); text-align: right; }
+table.gtable tr.newrow td { background: var(--warn-bg); border-bottom: 2px solid var(--gold); }
+table.gtable tr.newrow input, table.gtable tr.newrow select { border-color: var(--line); background: var(--card); }
+table.gtable tr.dirty td { background: var(--warn-bg); }
+table.gtable td.acts { white-space: nowrap; text-align: right; }
+table.gtable td.acts .btn { min-height: 36px; min-width: 36px; padding: 0 8px; }
+table.gtable tfoot td { border-top: 2px solid var(--ink); padding: 8px; }
+table.gtable td:nth-child(1) { width: 140px; } table.gtable td:nth-child(2) { min-width: 160px; } table.gtable td:nth-child(3) { width: 130px; } table.gtable td:nth-child(4) { width: 190px; }
+@media (pointer: coarse) { table.gtable input, table.gtable select, table.gtable td.acts .btn { min-height: 44px; } }

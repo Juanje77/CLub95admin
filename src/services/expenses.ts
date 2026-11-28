@@ -167,6 +167,36 @@ export async function getReceipt(db: Db, id: string): Promise<string | null> {
 // --- Conceptos administrables --------------------------------------------------------------------------------------------------
 // Lista cerrada: se elige de acá al cargar. Eso reemplaza al control "MAL CARGADO EL CONCEPTO" de la planilla.
 
+/**
+ * Busca un concepto por nombre (sin importar mayúsculas). Si no existe lo crea como gasto variable, para poder cargar
+ * los gastos en la tabla escribiendo el concepto como en la planilla.
+ */
+export async function conceptByName(db: PrismaClient, p: { actor: Actor; name: string }) {
+  const name = p.name.trim().replace(/\s+/g, " ").toUpperCase();
+  if (!name) throw new DomainError("CONCEPTO_INVALIDO", "Escribí el concepto del gasto.");
+  if (name.length > 60) throw new DomainError("CONCEPTO_INVALIDO", "El concepto es demasiado largo.");
+  const existing = await db.expenseConcept.findUnique({ where: { name } });
+  if (existing && !existing.deletedAt) {
+    if (!existing.active) throw new DomainError("CONCEPTO_INVALIDO", `El concepto ${name} está dado de baja: reactivalo en Conceptos.`);
+    return existing;
+  }
+  return createConcept(db, { actor: p.actor, name, category: "VARIABLE" });
+}
+
+/** Alta o corrección de un gasto desde la tabla: fecha, concepto (por nombre), monto, con qué se pagó y detalle. */
+export async function saveExpenseRow(
+  db: PrismaClient,
+  p: { actor: Actor; id?: string; date: string; concept: string; amount: number; accountKey: string | null; description?: string; now?: Date },
+) {
+  requireAdmin(p.actor);
+  checkDate(p.date, p.now ?? new Date());
+  checkAmount(p.amount);
+  await checkAccount(db, p.accountKey);
+  const concept = await conceptByName(db, { actor: p.actor, name: p.concept });
+  if (p.id) return updateExpense(db, { actor: p.actor, id: p.id, date: p.date, conceptId: concept.id, amount: p.amount, description: p.description ?? "", accountKey: p.accountKey, now: p.now });
+  return addExpense(db, { actor: p.actor, date: p.date, conceptId: concept.id, amount: p.amount, description: p.description, accountKey: p.accountKey, now: p.now });
+}
+
 export async function createConcept(db: PrismaClient, p: { actor: Actor; name: string; category: string }) {
   requireAdmin(p.actor);
   const name = p.name.trim().toUpperCase();
