@@ -8,6 +8,23 @@ const run = (cmd: string) => {
   execSync(cmd, { stdio: "inherit", env: process.env });
 };
 
+/**
+ * Neon apaga la base cuando no se usa y tarda unos segundos en despertar: la primera conexión puede fallar con
+ * "Can't reach database server" (P1001). Se reintenta con esperas crecientes antes de dar el build por fallido.
+ */
+const runWithRetry = (cmd: string, waits = [5, 10, 20, 30]) => {
+  for (let i = 0; ; i++) {
+    try {
+      run(cmd);
+      return;
+    } catch (e) {
+      if (i >= waits.length) throw e;
+      console.warn(`⚠️  Falló (intento ${i + 1}). La base puede estar despertando: reintento en ${waits[i]} s…`);
+      execSync(`sleep ${waits[i]}`);
+    }
+  }
+};
+
 const r = resolveDbEnv(process.env);
 
 if (!r.databaseUrl || !/^postgres(ql)?:\/\//.test(r.databaseUrl)) {
@@ -40,7 +57,7 @@ if ((process.env.SESSION_SECRET ?? "").length < 16) {
 
 run("node scripts/prisma-pg.mjs");
 run("prisma generate --schema prisma/schema.postgres.prisma");
-run("prisma db push --schema prisma/schema.postgres.prisma --skip-generate");
+runWithRetry("prisma db push --schema prisma/schema.postgres.prisma --skip-generate");
 // Primer deploy: crea los usuarios con PIN al azar y los muestra UNA vez en este log. Si ya hay usuarios, no toca nada.
-run("tsx src/seed-cli.ts --random-pins");
+runWithRetry("tsx src/seed-cli.ts --random-pins");
 run("next build");
