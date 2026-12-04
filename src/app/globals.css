@@ -501,3 +501,18 @@ table.gtable input, table.gtable select { border-radius: 8px; }
   :root, :root:not([data-theme="light"]) { color-scheme: light; --bg: #fff; --card: #fff; --ink: #000; --muted: #444; --line: #bbb; }
   body { background: #fff; }
 }
+
+/* Planilla de socios: alta, datos, sesiones y cobro en la misma fila */
+table.grid.cuenta select { min-height: 34px; padding: 2px 6px; font-size: .82rem; background: transparent; border: 1px solid transparent; border-radius: 8px; color: var(--ink); width: auto; max-width: 140px; }
+table.grid.cuenta select:hover { border-color: var(--line); }
+table.grid.cuenta input.money { width: 92px; text-align: right; font-weight: 600; border: 1px solid var(--line); border-radius: 8px; background: #0f0f12; }
+table.grid.cuenta td .btn { min-height: 34px; padding: 4px 12px; white-space: nowrap; }
+table.grid.cuenta tr.newrow th, table.grid.cuenta tr.newrow td { background: rgba(255, 71, 1, .06); border-bottom: 1px solid rgba(255, 71, 1, .4); }
+table.grid.cuenta tr.newrow input.name { width: 100%; min-height: 34px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: #0f0f12; }
+table.grid.cuenta tr.newrow select, table.grid.cuenta tr.newrow input.cell { border-color: var(--line); background: #0f0f12; }
+.warnc { color: var(--warn); }
+@media (pointer: coarse) { table.grid.cuenta select, table.grid.cuenta input.money, table.grid.cuenta td .btn, table.grid.cuenta tr.newrow input.name { min-height: 44px; } }
+@media (max-width: 640px) {
+  .stats .big2, .kpis .big2 { font-size: 1.1rem; }
+  .stats .card, .kpis .card { padding: 10px; min-width: 0; overflow: hidden; }
+}

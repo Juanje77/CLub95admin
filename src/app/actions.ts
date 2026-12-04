@@ -281,6 +281,16 @@ export async function saveMember(p: { name: string; plan: string; payTiming: str
   });
 }
 
+/** Alta desde la planilla de socios: crea el socio y, si vienen, carga las sesiones del mes y el cobro (imputado a ese mes). */
+export async function saveMemberRow(p: { name: string; plan: string; serviceType: string; userId: string | null; payTiming: string; price: number | null; month: string; sessions: number; amount: number; method: string; date: string }) {
+  return run(async (actor) => {
+    const m = await createMember(db, { actor, name: p.name, plan: p.plan, serviceType: p.serviceType, userId: p.userId, payTiming: p.payTiming, price: p.price ? int(p.price) : undefined });
+    if (int(p.sessions) > 0) await setMemberSessions(db, { actor, memberId: m.id, month: p.month, sessions: int(p.sessions) });
+    if (int(p.amount) > 0) await registerPayment(db, { actor, memberId: m.id, date: p.date, amount: int(p.amount), method: p.method, period: p.month });
+    return `Socio ${m.name} agregado.`;
+  });
+}
+
 export async function editMember(p: { id: string; name: string; plan?: string; payTiming?: string; userId: string | null; serviceType: string; phone: string; active: boolean }) {
   return run(async (actor) => {
     await updateMember(db, { actor, ...p });

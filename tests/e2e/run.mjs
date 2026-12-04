@@ -143,15 +143,15 @@ page.on("dialog", (d) => d.accept());
 // 9a. Socios (admin): alta, asistencia, cobro y ajuste
 await page.getByRole("link", { name: "Socios" }).click();
 await page.getByRole("heading", { name: new RegExp(`Socios · ${MES}`, "i") }).waitFor();
-await page.locator("summary", { hasText: "Agregar un socio" }).click();
-const memberForm = page.locator("details", { hasText: "Agregar un socio" }).locator("form");
-await memberForm.getByLabel("Nombre", { exact: true }).fill("Matías Arrue");
-await memberForm.getByLabel(/^Plan/).selectOption("BLACK");
-await memberForm.getByLabel(/^Tipo/).selectOption("CORTE_BARBA");
-await memberForm.getByLabel("Barbero asignado").selectOption({ label: "Jere" });
-await memberForm.getByLabel(/Precio por sesión/).fill("16500");
-await memberForm.getByRole("button", { name: "Agregar socio" }).click();
-await page.getByText("Socio agregado.").waitFor();
+// Alta en la planilla: la primera fila es para el socio nuevo y Enter guarda
+await page.getByLabel("Nombre del socio nuevo").fill("Matías Arrue");
+await page.getByLabel("Plan del socio nuevo").selectOption("BLACK");
+await page.getByLabel("Tipo del socio nuevo").selectOption("CORTE_BARBA");
+await page.getByLabel("Barbero del socio nuevo").selectOption({ label: "Jere" });
+await page.getByLabel("Precio por sesión del socio nuevo").fill("16500");
+await page.getByLabel("Precio por sesión del socio nuevo").press("Enter");
+await page.getByText("Socio Matías Arrue agregado.").first().waitFor();
+check((await page.getByLabel("Nombre del socio nuevo").inputValue()) === "", "en la planilla de socios se da de alta escribiendo en la primera fila y Enter");
 await page.getByRole("link", { name: "Asistencia", exact: true }).click();
 await page.waitForFunction(() => !!document.querySelector("table.grid .att, table.grid button.att"));
 const att = (date) => page.locator(`button[data-att="Matías Arrue|${date}"]`);
@@ -334,20 +334,21 @@ check(!/scrypt|pinHash/i.test(await page.locator("body").innerText()), "la audit
 // 9c. Socios: plan Gold con el precio del plan y sesiones cargadas a mano
 await page.getByRole("link", { name: "Socios" }).click();
 await page.getByRole("heading", { name: new RegExp(`Socios · ${MES}`, "i") }).waitFor();
-await page.locator("summary", { hasText: "Agregar un socio" }).click();
-const goldForm = page.locator("details", { hasText: "Agregar un socio" }).locator("form");
-await goldForm.getByLabel("Nombre", { exact: true }).fill("Tomás Gold");
-await goldForm.getByLabel(/^Plan/).selectOption("GOLD");
-await goldForm.getByLabel(/^Tipo/).selectOption("CORTE_BARBA");
-await goldForm.getByLabel("Barbero asignado").selectOption({ label: "Jere" });
-await goldForm.getByRole("button", { name: "Agregar socio" }).click();
-await page.getByText("Socio agregado.").waitFor();
+await page.getByLabel("Nombre del socio nuevo").fill("Tomás Gold");
+await page.getByLabel("Plan del socio nuevo").selectOption("GOLD");
+await page.getByLabel("Tipo del socio nuevo").selectOption("CORTE_BARBA");
+await page.getByLabel("Barbero del socio nuevo").selectOption({ label: "Jere" });
+await page.getByLabel("Nombre del socio nuevo").press("Enter");
+await page.getByText("Socio Tomás Gold agregado.").first().waitFor();
 const goldRow = page.locator("table.cuenta tr", { hasText: "Tomás Gold" });
 await goldRow.getByLabel("Sesiones de Tomás Gold").fill("4");
 await goldRow.getByLabel("Sesiones de Tomás Gold").blur();
 await page.waitForFunction(() => /92\.000/.test(document.querySelector("table.cuenta")?.textContent ?? ""));
 check(true, "plan Gold corte y barba: 4 sesiones × $ 23.000 = $ 92.000");
 await shot("socios-cuenta");
+await page.setViewportSize({ width: 1280, height: 800 });
+await shot("socios-planilla-escritorio");
+await page.setViewportSize({ width: 390, height: 844 });
 
 // 9d. Cargar socios desde una planilla de Excel (vista previa, carga y repetición sin duplicar)
 const { default: ExcelJS } = await import("exceljs");
@@ -392,15 +393,13 @@ await page.waitForFunction(() => !/Matías Arrue/.test(document.querySelector("t
 check(true, "el buscador deja solo a los socios que coinciden");
 await page.getByRole("button", { name: /^Deben/ }).click();
 check(/Importado Uno/.test(await page.locator("table.cuenta").innerText()), "el filtro 'Deben' muestra al socio con deuda");
-await page.getByRole("button", { name: "Cobrar a Importado Uno" }).click();
-const quick = page.getByRole("dialog", { name: "Cobrar a Importado Uno" });
-await quick.waitFor();
-check((await quick.getByLabel("Monto ($)").inputValue()) === "65000", "el cobro rápido propone lo que debe ($ 65.000)");
-await quick.getByRole("button", { name: /^Cobrar/ }).click();
+const cobroUno = page.getByLabel("Cobrar a Importado Uno");
+check((await cobroUno.getAttribute("placeholder")) === "65.000", "la celda de cobro sugiere lo que falta pagar ($ 65.000)");
+await cobroUno.fill("65000");
+await cobroUno.press("Enter");
 await page.getByText("Cobro registrado.").first().waitFor();
-await page.getByRole("dialog").waitFor({ state: "detached" });
 await page.waitForFunction(() => /Importado Uno/.test(document.querySelector("table.cuenta")?.textContent ?? "") === false);
-check(true, "cobrar toma dos toques y el socio sale de 'Deben'");
+check(true, "se cobra en la misma fila (monto y Enter) y el socio sale de 'Deben'");
 await page.getByLabel("Buscar socio").fill("");
 await page.getByRole("button", { name: /^Todos/ }).click();
 
