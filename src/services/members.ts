@@ -113,6 +113,49 @@ export async function updateMember(
 }
 
 /** Cambia el precio por visita desde una fecha; las asistencias anteriores conservan su precio. */
+/** Precios vigentes de cada plan y tipo (los que toma un socio nuevo). */
+export async function planPrices(db: Db): Promise<Record<MemberPlan, Record<MemberType, number>>> {
+  const out = {} as Record<MemberPlan, Record<MemberType, number>>;
+  for (const plan of MEMBER_PLANS) out[plan] = { CORTE: await defaultMemberPrice(db, "CORTE", plan), CORTE_BARBA: await defaultMemberPrice(db, "CORTE_BARBA", plan) };
+  return out;
+}
+
+/**
+ * Cambia el precio de un plan (por ejemplo Black · corte) desde una fecha. Lo toman los socios nuevos y también los socios de ese plan
+ * que pagaban el precio anterior del plan; los que tienen un precio propio (distinto del plan) no se tocan y se informan.
+ */
+export async function setPlanPrice(db: PrismaClient, p: { actor: Actor; plan: string; serviceType: string; price: number; validFrom: string; now?: Date }) {
+  requireAdmin(p.actor);
+  if (!(MEMBER_PLANS as readonly string[]).includes(p.plan)) throw new DomainError("PLAN_INVALIDO", "Elegí Black o Gold.");
+  if (p.serviceType !== "CORTE" && p.serviceType !== "CORTE_BARBA") throw new DomainError("TIPO_INVALIDO", "Elegí corte o corte y barba.");
+  checkMoney(p.price, "precio");
+  if (!DATE_RE.test(p.validFrom) || Number.isNaN(Date.parse(`${p.validFrom}T12:00:00Z`))) throw new DomainError("FECHA_INVALIDA", "La fecha es inválida.");
+  if (p.validFrom < todayBA(p.now ?? new Date()) && p.actor.role !== "DUENO") throw new DomainError("VIGENCIA_PASADA", "Un cambio no puede regir desde una fecha pasada. Pedile al dueño que lo corrija.");
+  const plan = p.plan as MemberPlan;
+  const type = p.serviceType as MemberType;
+  const old = await defaultMemberPrice(db, type, plan);
+  const all = await planPrices(db);
+  all[plan][type] = p.price;
+  const value = JSON.stringify(all);
+  await db.setting.upsert({ where: { key: "memberPrices" }, update: { value }, create: { key: "memberPrices", value } });
+  await audit(db, { userId: p.actor.id, entity: "Setting", entityId: "memberPrices", action: "UPDATE", before: { plan, type, price: old }, after: { plan, type, price: p.price, validFrom: p.validFrom } });
+  const members = await db.member.findMany({ where: { deletedAt: null, plan, serviceType: type }, include: { prices: true } });
+  let updated = 0;
+  const custom: string[] = [];
+  for (const m of members) {
+    const cur = priceFor(m.prices, p.validFrom);
+    if (m.prices.length > 0 && cur !== old) { custom.push(m.name); continue; }
+    const row = await db.memberPrice.upsert({
+      where: { memberId_validFrom: { memberId: m.id, validFrom: p.validFrom } },
+      update: { price: p.price },
+      create: { memberId: m.id, validFrom: p.validFrom, price: p.price },
+    });
+    await audit(db, { userId: p.actor.id, entity: "MemberPrice", entityId: row.id, action: "CREATE", after: { memberId: m.id, validFrom: p.validFrom, price: p.price, byPlan: true } });
+    updated++;
+  }
+  return { old, updated, custom };
+}
+
 export async function addMemberPrice(db: PrismaClient, p: { actor: Actor; memberId: string; validFrom: string; price: number; now?: Date }) {
   requireAdmin(p.actor);
   checkMoney(p.price, "precio");

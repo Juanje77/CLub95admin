@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { PrismaClient } from "@prisma/client";
-import { addMemberPrice, adjustMember, copySessionsFromPreviousMonth, createMember, deleteMembers, getMemberLedger, setMembersTiming, setPaymentPeriod, editPayment, listMonthPayments, setPaymentsPeriod, getMembersMonth, getMemberStatement, memberAlertData, membershipLaborFor, membershipMonthTotals, registerPayment, setAttendance, setMemberSessions, updateMember, voidLedgerEntry } from "../src/services/members";
+import { addMemberPrice, adjustMember, copySessionsFromPreviousMonth, createMember, deleteMembers, getMemberLedger, setMembersTiming, setPaymentPeriod, setPlanPrice, planPrices, defaultMemberPrice, editPayment, listMonthPayments, setPaymentsPeriod, getMembersMonth, getMemberStatement, memberAlertData, membershipLaborFor, membershipMonthTotals, registerPayment, setAttendance, setMemberSessions, updateMember, voidLedgerEntry } from "../src/services/members";
 import { getDayFigures } from "../src/services/figures";
 import { getMonthGrid } from "../src/services/grid";
 import { computeSettlement } from "../src/services/settlement";
@@ -448,5 +448,24 @@ describe("corregir cobros ya cargados", () => {
     expect(await setPaymentsPeriod(db, { actor: ale, ids: [a.id, b.id], period: "2026-10" })).toEqual({ moved: 0, total: 2 });
     expect(await code(setPaymentsPeriod(db, { actor: ale, ids: [], period: "2026-10" }))).toBe("SIN_COBROS");
     expect(await code(setPaymentsPeriod(db, { actor: lucio, ids: [a.id], period: "2026-10" }))).toBe("SOLO_ADMIN");
+  });
+});
+
+describe("precios de los planes de socios", () => {
+  it("cambiar el precio de un plan lo toman los socios nuevos y los que pagaban el precio del plan; los de precio propio no cambian", async () => {
+    const plan = (await createMember(db, { actor: ale, name: "Del plan", serviceType: "CORTE", userId: null, plan: "BLACK", startDate: "2026-10-01", now: NOW })).id;
+    const propio = (await createMember(db, { actor: ale, name: "Precio propio", serviceType: "CORTE", userId: null, plan: "BLACK", price: 15000, startDate: "2026-10-01", now: NOW })).id;
+    const r = await setPlanPrice(db, { actor: ale, plan: "BLACK", serviceType: "CORTE", price: 18000, validFrom: "2026-11-01", now: NOW });
+    expect(r).toMatchObject({ old: 16250, updated: 1 });
+    expect(r.custom).toContain("Precio propio"); // también los socios de prueba con precio propio
+    expect(await defaultMemberPrice(db, "CORTE", "BLACK")).toBe(18000);
+    expect((await planPrices(db)).GOLD.CORTE_BARBA).toBe(23000);
+    const priceIn = async (id: string, month: string) => { await setMemberSessions(db, { actor: ale, memberId: id, month, sessions: 1 }); return (await row(id, month)).price; };
+    expect(await priceIn(plan, "2026-10")).toBe(16250); // lo anterior queda con el precio de antes
+    expect(await priceIn(plan, "2026-11")).toBe(18000);
+    expect(await priceIn(propio, "2026-11")).toBe(15000);
+    expect(await code(setPlanPrice(db, { actor: lucio, plan: "BLACK", serviceType: "CORTE", price: 1, validFrom: "2026-11-01", now: NOW }))).toBe("SOLO_ADMIN");
+    expect(await code(setPlanPrice(db, { actor: ale, plan: "PLATINO", serviceType: "CORTE", price: 1, validFrom: "2026-11-01", now: NOW }))).toBe("PLAN_INVALIDO");
+    expect(await code(setPlanPrice(db, { actor: ale, plan: "BLACK", serviceType: "CORTE", price: 1, validFrom: "2026-10-01", now: NOW }))).toBe("VIGENCIA_PASADA");
   });
 });

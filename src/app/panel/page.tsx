@@ -320,6 +320,9 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
         <h1 style={{ textTransform: "capitalize" }}>Panel · {monthLabel(month)}</h1>
         <Link className="btn noprint" href={`/panel?mes=${shiftMonth(month, 1)}`} aria-label="Mes siguiente">→</Link>
       </div>
+      <div className="row noprint" style={{ margin: "4px 0 6px" }}>
+        <Link className="btn" href="/precios">Precios (servicios, socios y productos)</Link>
+      </div>
       <details className="noprint" style={{ marginBottom: 6 }}>
         <summary className="muted">Exportar o imprimir</summary>
         <div className="row" style={{ marginTop: 6 }}>

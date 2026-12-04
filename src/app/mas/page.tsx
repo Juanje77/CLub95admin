@@ -10,8 +10,9 @@ const ITEMS: { href: string; title: string; text: string }[] = [
   { href: "/cuentas", title: "Cuentas bancarias", text: "Por dónde entra la plata: cuenta de Juan, de Jere y de Ale; lo que debería entrar, lo que ingresó y lo que se paga desde cada una." },
   { href: "/socios?vista=cajas", title: "Cuentas de socios", text: "Efectivo a rendir, cuenta de bebida y ganancia de Lucio: saldos, rendiciones, compras y retiros." },
   { href: "/efectivo", title: "Efectivo", text: "Fila de efectivo acumulado, retiros de barberos y rendición al dueño." },
+  { href: "/precios", title: "Precios", text: "Todos los precios juntos: servicios, planes de socios (Black/Gold), productos y stock, con fecha desde la que rigen." },
   { href: "/auditoria", title: "Auditoría", text: "Quién cargó, modificó o borró cada cosa, y cuándo." },
-  { href: "/config", title: "Configuración", text: "Equipo y comisiones, tarifas, productos y stock, PIN de cada usuario." },
+  { href: "/config", title: "Configuración", text: "Equipo y comisiones, PIN de cada usuario." },
 ];
 
 export default async function MasPage() {

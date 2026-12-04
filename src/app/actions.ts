@@ -13,7 +13,7 @@ import { DomainError, isAdmin } from "../services/common";
 import { addBarberPayment, setBarberOpening, voidBarberPayment } from "../services/barberpay";
 import { addFundEntry, voidFundEntry } from "../services/memberfunds";
 import { applySociosImport, parseSociosSheet, planSociosImport, readSociosWorkbook, sociosSheets } from "../import/socios";
-import { addMemberPrice, adjustMember, copySessionsFromPreviousMonth, createMember, deleteMembers, registerPayment, setAttendance, editPayment, setMembersTiming, setPaymentsPeriod, setPaymentPeriod, setMemberSessions, updateMember, voidLedgerEntry } from "../services/members";
+import { addMemberPrice, adjustMember, copySessionsFromPreviousMonth, createMember, deleteMembers, registerPayment, setAttendance, editPayment, setMembersTiming, setPaymentsPeriod, setPlanPrice, setPaymentPeriod, setMemberSessions, updateMember, voidLedgerEntry } from "../services/members";
 import { saveExpenseRow, addExpense, addExtraIncome, createConcept, createRecurring, deleteExpense, deleteExtraIncome, deleteRecurring, setConceptActive, updateExpense } from "../services/expenses";
 import { addBarberRule, addProductPrice, addTariff, adjustStock, changeOwnPin, createBarber, createProduct, resetPin, setUserActive, updateProductSettings } from "../services/admin";
 
@@ -288,6 +288,14 @@ export async function saveMemberRow(p: { name: string; plan: string; serviceType
     if (int(p.sessions) > 0) await setMemberSessions(db, { actor, memberId: m.id, month: p.month, sessions: int(p.sessions) });
     if (int(p.amount) > 0) await registerPayment(db, { actor, memberId: m.id, date: p.date, amount: int(p.amount), method: p.method, period: p.month });
     return `Socio ${m.name} agregado.`;
+  });
+}
+
+export async function savePlanPrice(p: { plan: string; serviceType: string; price: number; validFrom: string }) {
+  return run(async (actor) => {
+    const r = await setPlanPrice(db, { actor, ...p, price: int(p.price) });
+    const extra = r.custom.length ? ` ${r.custom.length} con precio propio no cambian: ${r.custom.slice(0, 5).join(", ")}${r.custom.length > 5 ? "…" : ""}.` : "";
+    return `Precio actualizado. ${r.updated} socio${r.updated === 1 ? "" : "s"} del plan lo toman desde esa fecha.${extra}`;
   });
 }
 

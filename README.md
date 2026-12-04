@@ -307,3 +307,18 @@ CHROME=/ruta/a/chrome bash scripts/audit-ui.sh   # capturas en /tmp/club95-audit
 ```
 
 Cambiar o resetear un PIN cierra las demás sesiones abiertas de ese usuario.
+
+## Precios (todos en un lugar)
+
+**Panel → Precios** (también en **Más → Precios**). Una sola pantalla con:
+
+- **Servicios de la planilla** (corte, corte y barba, barba y cejas).
+- **Planes de socios** (Black / Gold × corte / corte y barba): precio actual, precio nuevo y desde cuándo rige. El precio nuevo lo toman los socios nuevos y los socios de ese plan que pagaban el precio del plan; los que tienen precio propio no cambian (se informan y se cambian en su ficha).
+- **Productos** (bebidas, ceras, polvos, aceites): precio, costo y stock.
+- **Comisión y bebida por barbero** (para consultar; se cambian en Configuración → Equipo y comisiones).
+
+Todo cambio rige desde una fecha: lo anterior queda con el precio de antes. Configuración quedó solo para el equipo, las comisiones y los PIN.
+
+## Cobros atrasados de socios
+
+Un cobro tiene dos fechas: **cuándo se cobró** (lo percibido: entra en la caja y las cuentas de ese día) y **a qué mes corresponde** (lo devengado: salda la deuda de ese mes del socio). Si un socio paga en diciembre lo de noviembre, se carga en la planilla de **noviembre** (navegar a noviembre y usar *Cobrar $*): la fecha del cobro queda la de hoy y el mes, noviembre.

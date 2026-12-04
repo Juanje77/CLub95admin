@@ -507,6 +507,15 @@ await page.getByText("Nuevo PIN de Jere").waitFor();
 const newPin = (await page.locator(".alert.WARN .diff").first().innerText()).trim();
 check(/^\d{4}$/.test(newPin), "el reseteo muestra un PIN nuevo de 4 dígitos una sola vez");
 await shot("config-pin-nuevo");
+// Precios: un solo lugar (desde el Panel) con servicios, planes de socios y productos
+await page.getByRole("link", { name: "Panel", exact: true }).click();
+await page.getByRole("link", { name: /Precios \(servicios, socios y productos\)/ }).click();
+await page.getByRole("heading", { name: "Precios", exact: true }).waitFor();
+check((await page.getByRole("table", { name: "Precios de los planes de socios" }).innerText()).includes("16.250"), "la pantalla de precios muestra los precios de los planes de socios");
+await page.getByLabel("Precio nuevo Gold Corte y barba").fill("25000");
+await page.getByLabel("Precio nuevo Gold Corte y barba").press("Enter");
+await page.getByText(/Precio actualizado\. 1 socio del plan/).first().waitFor();
+check(true, "cambiar el precio de un plan lo aplica a los socios de ese plan desde la fecha elegida");
 const cocaRow = page.locator("li", { hasText: "Coca-Cola" }).first();
 await cocaRow.locator("summary").click();
 await cocaRow.locator('input[placeholder="Cantidad"]').fill("24");
