@@ -516,3 +516,22 @@ table.grid.cuenta tr.newrow select, table.grid.cuenta tr.newrow input.cell { bor
   .stats .big2, .kpis .big2 { font-size: 1.1rem; }
   .stats .card, .kpis .card { padding: 10px; min-width: 0; overflow: hidden; }
 }
+
+/* Socios: alta en un desplegable y cobro en una sola celda */
+.newmember summary { cursor: pointer; padding: 4px 0; }
+.newmember .nmgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; margin: 10px 0; }
+.newmember .nmgrid .nmname { grid-column: 1 / -1; }
+.grid.cuenta td.cobro { min-width: 250px; text-align: left; }
+.grid.cuenta .cobrorow { display: flex; gap: 6px; align-items: center; }
+.grid.cuenta .cobrorow .cell { flex: 1; min-width: 80px; }
+.grid.cuenta .cobrorow .btn { min-height: 40px; padding: 0 10px; white-space: nowrap; }
+.grid.cuenta .cobrorow .btn.method { min-width: 74px; }
+table.grid.cuenta { width: 100%; }
+table.grid.cuenta th:not(.label), table.grid.cuenta td { padding-left: 10px; padding-right: 10px; }
+@media (max-width: 640px) {
+  table.grid.cuenta .hidesm { display: none; }
+  .grid.cuenta td.cobro { min-width: 200px; }
+  .grid.cuenta .cobrorow .btn.method { min-width: 0; padding: 0 6px; }
+  .grid.cuenta .cobrorow .cell { min-width: 64px; }
+  table.grid.cuenta th.label { max-width: 130px; white-space: normal; }
+}

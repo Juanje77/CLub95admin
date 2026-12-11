@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { endSession, requireUser, startSession } from "../lib/auth";
 import { db } from "../lib/db";
-import { todayBA } from "../domain/money";
+import { formatARS, monthLabel, todayBA } from "../domain/money";
 import type { ServiceType } from "../domain/types";
 import { getSessionUser, loginWithPin, type SessionUser } from "../services/auth";
 import { addWithdrawal, markClosedDay, reopenDay, rendir } from "../services/closing";
@@ -13,7 +13,7 @@ import { DomainError, isAdmin } from "../services/common";
 import { addBarberPayment, setBarberOpening, voidBarberPayment } from "../services/barberpay";
 import { addFundEntry, voidFundEntry } from "../services/memberfunds";
 import { applySociosImport, parseSociosSheet, planSociosImport, readSociosWorkbook, sociosSheets } from "../import/socios";
-import { addMemberPrice, adjustMember, copySessionsFromPreviousMonth, createMember, deleteMembers, registerPayment, setAttendance, editPayment, setMembersTiming, setPaymentsPeriod, setPlanPrice, setPaymentPeriod, setMemberSessions, updateMember, voidLedgerEntry } from "../services/members";
+import { addMemberPrice, adjustMember, copySessionsFromPreviousMonth, createMember, deleteMembers, registerPayment, registerPaymentAuto, setAttendance, editPayment, setMembersTiming, setPaymentsPeriod, setPlanPrice, setPaymentPeriod, setMemberSessions, updateMember, voidLedgerEntry } from "../services/members";
 import { saveExpenseRow, addExpense, addExtraIncome, createConcept, createRecurring, deleteExpense, deleteExtraIncome, deleteRecurring, setConceptActive, updateExpense } from "../services/expenses";
 import { addBarberRule, addProductPrice, addTariff, adjustStock, changeOwnPin, createBarber, createProduct, resetPin, setUserActive, updateProductSettings } from "../services/admin";
 
@@ -315,8 +315,12 @@ export async function saveMemberPrice(p: { memberId: string; validFrom: string; 
 
 export async function saveMemberPayment(p: { memberId: string; date: string; amount: number; method: string; period?: string; note: string }) {
   return run(async (actor) => {
-    await registerPayment(db, { actor, ...p, period: p.period || undefined, amount: int(p.amount) });
-    return "Cobro registrado.";
+    if (p.period) {
+      await registerPayment(db, { actor, ...p, period: p.period, amount: int(p.amount) });
+      return `Cobro registrado en ${monthLabel(p.period)}.`;
+    }
+    const parts = await registerPaymentAuto(db, { actor, ...p, amount: int(p.amount) });
+    return `Cobro registrado: ${parts.map((x) => `${monthLabel(x.period)} ${formatARS(x.amount)}`).join(" + ")}.`;
   });
 }
 

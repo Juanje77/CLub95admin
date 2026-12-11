@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 import { paidFigures } from "../domain/memberfunds";
-import { buildStatement, carriedInto, DEFAULT_MEMBER_PRICES, daysSince, defaultPeriod, dueDate, memberContribution, MEMBER_PLANS, oldestUnpaidMonth, PAY_TIMINGS, type MemberPlan, type PayTiming, type MonthEntry, type MonthStatus, type StatementRow } from "../domain/members";
+import { allocatePayment, buildStatement, carriedInto, owedMonths, type Allocation, DEFAULT_MEMBER_PRICES, daysSince, defaultPeriod, dueDate, memberContribution, MEMBER_PLANS, oldestUnpaidMonth, PAY_TIMINGS, type MemberPlan, type PayTiming, type MonthEntry, type MonthStatus, type StatementRow } from "../domain/members";
 import { todayBA } from "../domain/money";
 import { pickEffective } from "../domain/rules";
 import type { BarberRule } from "../domain/types";
@@ -394,6 +394,24 @@ export async function registerPayment(db: PrismaClient, p: { actor: Actor; membe
   return row;
 }
 
+/**
+ * Cobro "automático": el monto se reparte solo entre los meses que el socio debe (el más viejo primero) y lo que sobra
+ * va al mes que paga normalmente (el actual o, si es adelantado y ya es fin de mes, el siguiente). Queda un movimiento por mes.
+ */
+export async function registerPaymentAuto(db: PrismaClient, p: { actor: Actor; memberId: string; date: string; amount: number; method: string; note?: string; now?: Date }): Promise<Allocation[]> {
+  requireAdmin(p.actor);
+  checkDate(p.date, p.now ?? new Date());
+  checkMoney(p.amount);
+  const member = await db.member.findUnique({ where: { id: p.memberId } });
+  if (!member) throw new DomainError("SOCIO_INEXISTENTE", "Ese socio no existe.");
+  const timing = (PAY_TIMINGS as readonly string[]).includes(member.payTiming) ? (member.payTiming as PayTiming) : "INICIO";
+  const fallback = defaultPeriod(timing, p.date, null, await memberDebtDay(db));
+  const upTo = fallback > p.date.slice(0, 7) ? fallback : p.date.slice(0, 7);
+  const parts = allocatePayment(owedMonths(await getMemberStatement(db, p.memberId, p.now), upTo), p.amount, fallback);
+  for (const part of parts) await registerPayment(db, { ...p, amount: part.amount, period: part.period });
+  return parts;
+}
+
 /** Ajuste manual con motivo: positivo suma deuda (cargo extra), negativo la baja (descuento o saldo a favor). */
 export async function adjustMember(db: PrismaClient, p: { actor: Actor; memberId: string; date: string; amount: number; reason: string; now?: Date }) {
   requireAdmin(p.actor);
@@ -452,6 +470,10 @@ export interface MemberRow {
   carried: number;
   /** Primer mes que dejó deuda sin cubrir. */
   oldestUnpaid: string | null;
+  /** Lo que falta pagar por mes (hasta el mes que paga normalmente): a esto se aplica un cobro automático. */
+  owed: Allocation[];
+  /** Mes al que va lo que sobra de un cobro (el que paga normalmente). */
+  nextPeriod: string;
   lastVisit: string | null;
   daysSinceVisit: number | null;
   /** Bebida × cortes del mes (va a la cuenta de bebida). */
@@ -580,6 +602,8 @@ export async function getMembersMonth(db: Db, month: string, now: Date = new Dat
     }
     const lastVisit = d.attendance.reduce<string | null>((best, a) => (!best || a.date > best ? a.date : best), null);
     const payDates = d.ledger.filter((l) => l.kind === "PAGO" && l.period === month).map((l) => l.date).sort();
+    const nextPeriod = defaultPeriod(d.payTiming, today, null, debtDay);
+    const owed = owedMonths(statement, nextPeriod > today.slice(0, 7) ? nextPeriod : today.slice(0, 7));
     return {
       id: m.id, name: m.name, plan: m.plan, serviceType: m.serviceType, payTiming: d.payTiming, userId: m.userId,
       barberName: (m.userId && nameOf.get(m.userId)) || "Sin asignar", active: m.active, phone: m.phone,
@@ -595,6 +619,7 @@ export async function getMembersMonth(db: Db, month: string, now: Date = new Dat
       balance: statement.at(-1)?.balance ?? 0,
       carried: carriedInto(statement, month),
       oldestUnpaid: oldestUnpaidMonth(statement),
+      owed, nextPeriod,
       lastVisit,
       daysSinceVisit: lastVisit ? daysSince(lastVisit, today) : null,
       drink, barberShare, localShare,

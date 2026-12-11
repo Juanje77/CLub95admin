@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { changeMembersTiming, copyMonthSessions, editMember, removeMembers, saveMemberPayment, saveMemberRow, saveMemberSessions } from "../app/actions";
-import { PAY_TIMING_LABEL, type StatementRow } from "../domain/members";
+import { changeMembersTiming, copyMonthSessions, removeMembers, saveMemberPayment, saveMemberRow, saveMemberSessions } from "../app/actions";
+import { allocatePayment, PAY_TIMING_LABEL, type Allocation, type StatementRow } from "../domain/members";
 import { formatARS, formatDate, monthLabel } from "../domain/money";
 import type { MemberRow, MembersMonth } from "../services/members";
 import { MemberDrawer, MemberPanel, PLAN_LABEL, STATUS_CHIP, STATUS_LABEL, TYPE_LABEL, ViewSwitch, type LedgerView, type PriceTable } from "./SociosGrid";
@@ -16,16 +16,19 @@ type Filter = "todos" | "cobrar" | "deben";
 type Run = ReturnType<typeof useAction>["run"];
 const TIMING_SHORT: Record<string, string> = { ADELANTADO: "Adelantado", FIN: "Fin de mes", INICIO: "Inicio mes sig." };
 const METHOD_MEMORY = "c95.memberPayMethod";
+const MES_CORTO = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const mes = (period: string) => MES_CORTO[Number(period.slice(5, 7)) - 1] ?? period;
+const parts = (a: Allocation[]) => a.map((x) => `${mes(x.period)} ${n(x.amount)}`).join(" + ");
+const METHOD_LABEL: Record<string, string> = { BANCO: "Transf.", EFECTIVO: "Efectivo" };
 const rememberedMethod = () => { try { return localStorage.getItem(METHOD_MEMORY) === "EFECTIVO" ? "EFECTIVO" : "BANCO"; } catch { return "BANCO"; } };
 
-/** Fila para dar de alta un socio en la planilla: nombre, plan, tipo, barbero, cómo paga, sesiones y cobro del mes. Enter guarda. */
-function NewMemberRow({ month, today, barbers, prices, run, pending, selecting }: { month: string; today: string; barbers: { id: string; name: string }[]; prices: PriceTable; run: Run; pending: boolean; selecting: boolean }) {
+/** Alta de un socio: nombre, plan, tipo, barbero, cómo paga y, si querés, sesiones y cobro del mes que estás mirando. Enter guarda. */
+function NewMemberForm({ month, today, barbers, prices, run, pending }: { month: string; today: string; barbers: { id: string; name: string }[]; prices: PriceTable; run: Run; pending: boolean }) {
   const blank = { name: "", plan: "BLACK", serviceType: "CORTE", userId: barbers[0]?.id ?? "", payTiming: "ADELANTADO", sessions: "", amount: "", price: "" };
   const [v, setV] = useState(blank);
   const [method, setMethod] = useState("BANCO");
   useEffect(() => setMethod(rememberedMethod()), []);
   const planPrice = prices[v.plan]?.[v.serviceType as "CORTE" | "CORTE_BARBA"] ?? 0;
-  const price = num(v.price) || planPrice;
   const add = () => {
     if (!v.name.trim()) return;
     try { localStorage.setItem(METHOD_MEMORY, method); } catch { /* ignorar */ }
@@ -33,57 +36,48 @@ function NewMemberRow({ month, today, barbers, prices, run, pending, selecting }
   };
   const enter = (e: React.KeyboardEvent) => { if (e.key === "Enter") { e.preventDefault(); add(); } };
   return (
-    <tr className="newrow">
-      <th className="sticky label">
-        <input className="name" aria-label="Nombre del socio nuevo" placeholder="+ Nombre del socio nuevo" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} onKeyDown={enter} />
-      </th>
-      {selecting && <td />}
-      <td><select aria-label="Plan del socio nuevo" value={v.plan} onChange={(e) => setV({ ...v, plan: e.target.value })} onKeyDown={enter}><option value="BLACK">Black</option><option value="GOLD">Gold</option></select></td>
-      <td><select aria-label="Tipo del socio nuevo" value={v.serviceType} onChange={(e) => setV({ ...v, serviceType: e.target.value })} onKeyDown={enter}><option value="CORTE">Corte</option><option value="CORTE_BARBA">Corte y barba</option></select></td>
-      <td><select aria-label="Barbero del socio nuevo" value={v.userId} onChange={(e) => setV({ ...v, userId: e.target.value })} onKeyDown={enter}><option value="">Sin asignar</option>{barbers.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></td>
-      <td><select aria-label="Cómo paga el socio nuevo" value={v.payTiming} onChange={(e) => setV({ ...v, payTiming: e.target.value })} onKeyDown={enter}>{Object.entries(TIMING_SHORT).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></td>
-      <td><input className="cell" inputMode="numeric" aria-label="Sesiones del socio nuevo" placeholder="0" value={v.sessions} onChange={(e) => setV({ ...v, sessions: e.target.value.replace(/[^\d]/g, "") })} onKeyDown={enter} /></td>
-      <td><input className="cell money" inputMode="numeric" aria-label="Precio por sesión del socio nuevo" placeholder={n(planPrice)} title="Vacío = el precio del plan" value={v.price} onChange={(e) => setV({ ...v, price: e.target.value })} onKeyDown={enter} /></td>
-      <td className="muted">{n(price * num(v.sessions))}</td>
-      <td /><td />
-      <td><input className="cell money" inputMode="numeric" aria-label="Cobro del socio nuevo" placeholder="$" value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} onKeyDown={enter} /></td>
-      <td><select aria-label="Medio del cobro del socio nuevo" value={method} onChange={(e) => setMethod(e.target.value)} onKeyDown={enter}><option value="BANCO">Transf.</option><option value="EFECTIVO">Efectivo</option></select></td>
-      <td><button type="button" className="btn primary" disabled={pending || !v.name.trim()} onClick={add}>Agregar</button></td>
-    </tr>
+    <details className="card newmember" style={{ marginBottom: 8 }}>
+      <summary><b>+ Agregar socio</b></summary>
+      <div className="nmgrid">
+        <label className="field nmname"><span>Nombre</span><input aria-label="Nombre del socio nuevo" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} onKeyDown={enter} /></label>
+        <label className="field"><span>Plan</span><select aria-label="Plan del socio nuevo" value={v.plan} onChange={(e) => setV({ ...v, plan: e.target.value })}><option value="BLACK">Black</option><option value="GOLD">Gold</option></select></label>
+        <label className="field"><span>Tipo</span><select aria-label="Tipo del socio nuevo" value={v.serviceType} onChange={(e) => setV({ ...v, serviceType: e.target.value })}><option value="CORTE">Corte</option><option value="CORTE_BARBA">Corte y barba</option></select></label>
+        <label className="field"><span>Barbero</span><select aria-label="Barbero del socio nuevo" value={v.userId} onChange={(e) => setV({ ...v, userId: e.target.value })}><option value="">Sin asignar</option>{barbers.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+        <label className="field"><span>Paga</span><select aria-label="Cómo paga el socio nuevo" value={v.payTiming} onChange={(e) => setV({ ...v, payTiming: e.target.value })}>{Object.entries(TIMING_SHORT).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+        <label className="field"><span>Sesiones de {mes(month)}</span><input inputMode="numeric" aria-label="Sesiones del socio nuevo" placeholder="0" value={v.sessions} onChange={(e) => setV({ ...v, sessions: e.target.value.replace(/[^\d]/g, "") })} onKeyDown={enter} /></label>
+        <label className="field"><span>Precio por sesión</span><input inputMode="numeric" aria-label="Precio por sesión del socio nuevo" placeholder={`${n(planPrice)} (del plan)`} value={v.price} onChange={(e) => setV({ ...v, price: e.target.value })} onKeyDown={enter} /></label>
+        <label className="field"><span>Cobro de {mes(month)} (opcional)</span><input inputMode="numeric" aria-label="Cobro del socio nuevo" placeholder="$" value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} onKeyDown={enter} /></label>
+        <label className="field"><span>Medio</span><select aria-label="Medio del cobro del socio nuevo" value={method} onChange={(e) => setMethod(e.target.value)}><option value="BANCO">Transferencia</option><option value="EFECTIVO">Efectivo</option></select></label>
+      </div>
+      <button type="button" className="btn primary" disabled={pending || !v.name.trim()} onClick={add}>Agregar socio</button>
+    </details>
   );
 }
 
-/** Cobro en la misma fila: monto + medio y Enter. Se imputa al mes que se está mirando. */
-function CobroCells({ m, month, today, run, pending }: { m: MemberRow; month: string; today: string; run: Run; pending: boolean }) {
+/**
+ * Cobro en la misma fila: monto y Enter. No hace falta ir al mes que corresponde: el sistema completa primero lo que debe
+ * (el mes más viejo primero) y lo que sobra va al mes que paga normalmente. Debajo se ve a qué meses va antes de guardar.
+ */
+function CobroCell({ m, today, run, pending }: { m: MemberRow; today: string; run: Run; pending: boolean }) {
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("BANCO");
   useEffect(() => setMethod(rememberedMethod()), []);
+  const owedTotal = m.owed.reduce((s, o) => s + o.amount, 0);
+  const preview = num(amount) > 0 ? allocatePayment(m.owed, num(amount), m.nextPeriod) : [];
   const cobrar = () => {
     if (num(amount) <= 0) return;
     try { localStorage.setItem(METHOD_MEMORY, method); } catch { /* ignorar */ }
-    run(() => saveMemberPayment({ memberId: m.id, date: today, amount: num(amount), method, period: month, note: "" }), () => setAmount(""));
+    run(() => saveMemberPayment({ memberId: m.id, date: today, amount: num(amount), method, note: "" }), () => setAmount(""));
   };
-  const owed = Math.max(m.charged - m.paid, 0);
   return (
-    <>
-      <td><input className="cell money" inputMode="numeric" aria-label={`Cobrar a ${m.name}`} placeholder={owed ? n(owed) : "$"} value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); cobrar(); } }} /></td>
-      <td><select aria-label={`Medio del cobro de ${m.name}`} value={method} onChange={(e) => setMethod(e.target.value)}><option value="BANCO">Transf.</option><option value="EFECTIVO">Efectivo</option></select></td>
-      <td><button type="button" className="btn" disabled={pending || num(amount) <= 0} onClick={cobrar} aria-label={`Registrar cobro de ${m.name}`}>Cobrar</button></td>
-    </>
-  );
-}
-
-/** Datos del socio editables en la fila (plan, tipo, barbero y cómo paga): se guardan al cambiar. */
-function MemberSelects({ m, barbers, run }: { m: MemberRow; barbers: { id: string; name: string }[]; run: Run }) {
-  const save = (patch: Partial<{ plan: string; serviceType: string; userId: string | null; payTiming: string }>) =>
-    run(() => editMember({ id: m.id, name: m.name, plan: m.plan, payTiming: m.payTiming, userId: m.userId, serviceType: m.serviceType, phone: m.phone ?? "", active: m.active, ...patch }));
-  return (
-    <>
-      <td><select aria-label={`Plan de ${m.name}`} value={m.plan} onChange={(e) => save({ plan: e.target.value })}><option value="BLACK">Black</option><option value="GOLD">Gold</option></select></td>
-      <td><select aria-label={`Tipo de ${m.name}`} value={m.serviceType} onChange={(e) => save({ serviceType: e.target.value })}><option value="CORTE">Corte</option><option value="CORTE_BARBA">Corte y barba</option></select></td>
-      <td><select aria-label={`Barbero de ${m.name}`} value={m.userId ?? ""} onChange={(e) => save({ userId: e.target.value || null })}><option value="">Sin asignar</option>{barbers.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></td>
-      <td><select aria-label={`Cómo paga ${m.name}`} value={m.payTiming} onChange={(e) => save({ payTiming: e.target.value })}>{Object.entries(TIMING_SHORT).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></td>
-    </>
+    <td className="cobro">
+      <div className="cobrorow">
+        <input className="cell money" inputMode="numeric" aria-label={`Cobrar a ${m.name}`} placeholder={owedTotal ? n(owedTotal) : "$"} value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); cobrar(); } }} />
+        <button type="button" className="btn method" aria-label={`Medio: ${METHOD_LABEL[method]}. Tocá para cambiar`} onClick={() => setMethod(method === "BANCO" ? "EFECTIVO" : "BANCO")}>{METHOD_LABEL[method]}</button>
+        <button type="button" className="btn primary" disabled={pending || num(amount) <= 0} onClick={cobrar} aria-label={`Registrar cobro de ${m.name}`}>Cobrar</button>
+      </div>
+      {preview.length > 0 && <span className="sub">va a: {parts(preview)}</span>}
+    </td>
   );
 }
 
@@ -190,6 +184,8 @@ export default function SociosCuenta({ data, today, prevMonth, nextMonth, barber
         </ul>
       </section>
 
+      <NewMemberForm month={data.month} today={today} barbers={barbers} prices={prices} run={pay.run} pending={pay.pending} />
+
       <div className="toolbar">
         <input type="search" className="search" placeholder="Buscar socio…" aria-label="Buscar socio" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="chips" role="group" aria-label="Filtrar socios">
@@ -220,61 +216,53 @@ export default function SociosCuenta({ data, today, prevMonth, nextMonth, barber
             <tr>
               <th className="sticky label">Socio</th>
               {selecting && <th>Elegir</th>}
-              <th>Plan</th>
-              <th>Tipo</th>
-              <th>Barbero</th>
-              <th>Paga</th>
               <th>Ses.</th>
-              <th>Precio</th>
-              <th>Total</th>
-              <th>Cobrado</th>
-              <th>Saldo</th>
-              <th>Cobrar $</th>
-              <th>Medio</th>
-              <th />
+              <th className="hidesm">Total {mes(data.month)}</th>
+              <th className="hidesm">Cobrado {mes(data.month)}</th>
+              <th>Debe</th>
+              <th>Cobrar</th>
             </tr>
           </thead>
           <tbody>
-            <NewMemberRow month={data.month} today={today} barbers={barbers} prices={prices} run={pay.run} pending={pay.pending} selecting={selecting} />
             {shownGroups.map((g) => (
-              <GroupRows key={g} title={g} cols={selecting ? 13 : 12}>
+              <GroupRows key={g} title={g} cols={selecting ? 6 : 5}>
                 {shown.filter((m) => m.barberName === g).map((m) => (
                   <tr key={m.id} className={m.active ? "" : "inactive"}>
                     <th className="sticky label">
                       <Link href={link(m.id)} scroll={false} style={{ textDecoration: "none" }}><b>{m.name}</b></Link>
-                      <span className="sub">{m.status === "SIN_MOVIMIENTO" ? "" : STATUS_LABEL[m.status]}{m.lastPayDate ? ` · pagó ${formatDate(m.lastPayDate).slice(0, 5)}` : ""}{m.active ? "" : " · baja"}</span>
+                      <span className="sub">{PLAN_LABEL[m.plan] ?? m.plan} · {TYPE_LABEL[m.serviceType] ?? m.serviceType} · {TIMING_SHORT[m.payTiming] ?? m.payTiming}{m.active ? "" : " · baja"}</span>
+                      {(m.status !== "SIN_MOVIMIENTO" || m.lastPayDate) && <span className="sub">{m.status === "SIN_MOVIMIENTO" ? "" : STATUS_LABEL[m.status]}{m.lastPayDate ? ` · pagó ${formatDate(m.lastPayDate).slice(0, 5)}` : ""}</span>}
                     </th>
                     {selecting && <td><input type="checkbox" aria-label={`Elegir a ${m.name}`} checked={picked.includes(m.id)} onChange={() => toggle(m.id)} style={{ width: 20, height: 20 }} /></td>}
-                    <MemberSelects m={m} barbers={barbers} run={pay.run} />
                     <td style={{ padding: 0 }}><SessionsInput memberId={m.id} month={data.month} value={m.visits} manual={m.manual} name={m.name} /></td>
-                    <td>{n(m.price)}</td>
-                    <td>{n(m.charged)}</td>
-                    <td className={m.status === "PAGO" ? "okc" : m.status === "PARCIAL" ? "warnc" : ""}>{n(m.paid)}</td>
-                    <td className={m.balance > 0 ? "errc" : m.balance < 0 ? "okc" : ""}>{m.balance ? m.balance.toLocaleString("es-AR") : "✓"}</td>
-                    <CobroCells key={`${m.id}-${m.paid}`} m={m} month={data.month} today={today} run={pay.run} pending={pay.pending} />
+                    <td className="hidesm">{n(m.charged)}</td>
+                    <td className={`hidesm ${m.status === "PAGO" ? "okc" : m.status === "PARCIAL" ? "warnc" : ""}`}>{n(m.paid)}</td>
+                    <td className={m.balance > 0 ? "errc" : m.balance < 0 ? "okc" : ""}>
+                      {m.balance > 0 ? m.balance.toLocaleString("es-AR") : m.balance < 0 ? `a favor ${(-m.balance).toLocaleString("es-AR")}` : "✓"}
+                      {m.owed.length > 0 && <span className="sub">{parts(m.owed)}</span>}
+                    </td>
+                    <CobroCell key={`${m.id}-${m.paid}-${m.balance}`} m={m} today={today} run={pay.run} pending={pay.pending} />
                   </tr>
                 ))}
               </GroupRows>
             ))}
-            {data.members.length > 0 && shown.length === 0 && <tr><td colSpan={13} style={{ textAlign: "left", padding: 12 }} className="muted">Ningún socio coincide con ese filtro.</td></tr>}
+            {data.members.length > 0 && shown.length === 0 && <tr><td colSpan={selecting ? 7 : 6} style={{ textAlign: "left", padding: 12 }} className="muted">Ningún socio coincide con ese filtro.</td></tr>}
             {data.members.length > 0 && (
               <tr className="tone-strong">
                 <th className="sticky label">Totales del mes</th>
                 {selecting && <td />}
-                <td /><td /><td /><td />
                 <td>{t.visits}</td>
-                <td />
-                <td>{n(t.charged)}</td>
-                <td>{n(t.paid)}</td>
+                <td className="hidesm">{n(t.charged)}</td>
+                <td className="hidesm">{n(t.paid)}</td>
                 <td className={t.debt > 0 ? "errc" : ""}>{n(t.debt)}</td>
-                <td /><td /><td />
+                <td />
               </tr>
             )}
           </tbody>
         </table>
       </div>
       <p className="muted" style={{ margin: "6px 0" }}>
-        Todo se carga en la planilla: la <b>primera fila</b> da de alta un socio (Enter guarda). En cada socio cambiás plan, tipo, barbero o cómo paga, escribís las <b>sesiones</b> y en <b>Cobrar $</b> ponés lo que pagó y Enter (queda como cobro de este mes). Tocá el nombre para ver su cuenta corriente, corregir un cobro o ajustar.
+        Para <b>cobrar</b>, escribí lo que pagó y Enter: no hace falta cambiar de mes. Se completa primero lo que debe (el mes más viejo primero) y lo que sobra va al mes que paga normalmente (los adelantados, desde el día 20, al mes siguiente); debajo del monto ves a qué meses va. Las <b>sesiones</b> se escriben en la columna Ses. Tocá el <b>nombre</b> para cambiar plan, barbero o cómo paga, ver su cuenta corriente o cobrar para un mes en particular.
         {unpaidThisMonth > 0 && ` Este mes quedan ${unpaidThisMonth} socio${unpaidThisMonth === 1 ? "" : "s"} sin pagar o con pago parcial.`}
       </p>
 

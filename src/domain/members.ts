@@ -121,3 +121,45 @@ export function memberContribution(price: number, rule: BarberRule): { price: nu
 export function daysSince(a: string, b: string): number {
   return Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
 }
+
+export interface Allocation { period: string; amount: number }
+
+/** Lo que falta pagar de cada mes hasta `upTo` (el más viejo primero), sin pasar del saldo total que se debe a esa fecha. */
+export function owedMonths(rows: StatementRow[], upTo: string): Allocation[] {
+  const upto = rows.filter((r) => r.month <= upTo);
+  let debt = Math.max(0, upto.at(-1)?.balance ?? 0);
+  const short = upto.map((r) => ({ period: r.month, amount: Math.max(0, r.due - r.paid) })).filter((x) => x.amount > 0);
+  // Si pagó de más algún mes, ese saldo a favor cubre las deudas más viejas: se recorta desde el final hacia atrás.
+  const out: Allocation[] = [];
+  for (const x of [...short].reverse()) {
+    if (debt <= 0) break;
+    const a = Math.min(x.amount, debt);
+    out.unshift({ period: x.period, amount: a });
+    debt -= a;
+  }
+  return out;
+}
+
+/**
+ * Reparte un cobro entre los meses: primero completa lo que falta de cada mes (el más viejo primero);
+ * lo que sobra va al mes que el socio paga normalmente (`fallback`: el actual, o el siguiente si es adelantado), o al último mes que completó si es posterior.
+ */
+export function allocatePayment(owed: Allocation[], amount: number, fallback: string): Allocation[] {
+  let left = amount;
+  const out: Allocation[] = [];
+  for (const o of owed) {
+    if (left <= 0) break;
+    const a = Math.min(o.amount, left);
+    out.push({ period: o.period, amount: a });
+    left -= a;
+  }
+  if (left > 0) {
+    // Lo que sobra nunca va a un mes anterior al último que completó: queda a favor hacia adelante.
+    const last = out.at(-1)?.period;
+    const target = last && last > fallback ? last : fallback;
+    const same = out.find((o) => o.period === target);
+    if (same) same.amount += left;
+    else out.push({ period: target, amount: left });
+  }
+  return out;
+}

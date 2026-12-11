@@ -144,6 +144,7 @@ page.on("dialog", (d) => d.accept());
 await page.getByRole("link", { name: "Socios" }).click();
 await page.getByRole("heading", { name: new RegExp(`Socios · ${MES}`, "i") }).waitFor();
 // Alta en la planilla: la primera fila es para el socio nuevo y Enter guarda
+await page.evaluate(() => { const d = document.querySelector("details.newmember"); if (d) d.open = true; });
 await page.getByLabel("Nombre del socio nuevo").fill("Matías Arrue");
 await page.getByLabel("Plan del socio nuevo").selectOption("BLACK");
 await page.getByLabel("Tipo del socio nuevo").selectOption("CORTE_BARBA");
@@ -151,7 +152,7 @@ await page.getByLabel("Barbero del socio nuevo").selectOption({ label: "Jere" })
 await page.getByLabel("Precio por sesión del socio nuevo").fill("16500");
 await page.getByLabel("Precio por sesión del socio nuevo").press("Enter");
 await page.getByText("Socio Matías Arrue agregado.").first().waitFor();
-check((await page.getByLabel("Nombre del socio nuevo").inputValue()) === "", "en la planilla de socios se da de alta escribiendo en la primera fila y Enter");
+check((await page.getByLabel("Nombre del socio nuevo").inputValue()) === "", "en Socios se da de alta desde '+ Agregar socio' y Enter");
 await page.getByRole("link", { name: "Asistencia", exact: true }).click();
 await page.waitForFunction(() => !!document.querySelector("table.grid .att, table.grid button.att"));
 const att = (date) => page.locator(`button[data-att="Matías Arrue|${date}"]`);
@@ -185,7 +186,7 @@ await page.getByRole("link", { name: "Cuenta mensual" }).click();
 await page.getByRole("region", { name: "Cuenta mensual de socios" }).waitFor();
 const cuentaRow = page.locator("table.cuenta tr", { hasText: "Matías Arrue" });
 check((await cuentaRow.getByLabel("Sesiones de Matías Arrue").inputValue()) === "2", "la cuenta mensual toma las 2 sesiones de la asistencia tildada");
-check(/20\.000/.test(await cuentaRow.innerText()), "la fila del socio muestra lo cobrado");
+check(/20\.000/.test(await cuentaRow.textContent()), "la fila del socio muestra lo cobrado");
 await cuentaRow.getByLabel("Sesiones de Matías Arrue").fill("4");
 await cuentaRow.getByLabel("Sesiones de Matías Arrue").blur();
 await page.getByText("Sesiones guardadas.").waitFor();
@@ -334,6 +335,7 @@ check(!/scrypt|pinHash/i.test(await page.locator("body").innerText()), "la audit
 // 9c. Socios: plan Gold con el precio del plan y sesiones cargadas a mano
 await page.getByRole("link", { name: "Socios" }).click();
 await page.getByRole("heading", { name: new RegExp(`Socios · ${MES}`, "i") }).waitFor();
+await page.evaluate(() => { const d = document.querySelector("details.newmember"); if (d) d.open = true; });
 await page.getByLabel("Nombre del socio nuevo").fill("Tomás Gold");
 await page.getByLabel("Plan del socio nuevo").selectOption("GOLD");
 await page.getByLabel("Tipo del socio nuevo").selectOption("CORTE_BARBA");
@@ -396,8 +398,9 @@ check(/Importado Uno/.test(await page.locator("table.cuenta").innerText()), "el 
 const cobroUno = page.getByLabel("Cobrar a Importado Uno");
 check((await cobroUno.getAttribute("placeholder")) === "65.000", "la celda de cobro sugiere lo que falta pagar ($ 65.000)");
 await cobroUno.fill("65000");
+check(/va a: /.test(await page.locator("table.cuenta tr", { hasText: "Importado Uno" }).innerText()), "antes de cobrar se ve a qué meses va el cobro");
 await cobroUno.press("Enter");
-await page.getByText("Cobro registrado.").first().waitFor();
+await page.getByText(/Cobro registrado/).first().waitFor();
 await page.waitForFunction(() => /Importado Uno/.test(document.querySelector("table.cuenta")?.textContent ?? "") === false);
 check(true, "se cobra en la misma fila (monto y Enter) y el socio sale de 'Deben'");
 await page.getByLabel("Buscar socio").fill("");

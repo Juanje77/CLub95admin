@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { PrismaClient } from "@prisma/client";
-import { addMemberPrice, adjustMember, copySessionsFromPreviousMonth, createMember, deleteMembers, getMemberLedger, setMembersTiming, setPaymentPeriod, setPlanPrice, planPrices, defaultMemberPrice, editPayment, listMonthPayments, setPaymentsPeriod, getMembersMonth, getMemberStatement, memberAlertData, membershipLaborFor, membershipMonthTotals, registerPayment, setAttendance, setMemberSessions, updateMember, voidLedgerEntry } from "../src/services/members";
+import { addMemberPrice, adjustMember, copySessionsFromPreviousMonth, createMember, deleteMembers, getMemberLedger, setMembersTiming, setPaymentPeriod, setPlanPrice, planPrices, defaultMemberPrice, editPayment, listMonthPayments, setPaymentsPeriod, getMembersMonth, getMemberStatement, memberAlertData, membershipLaborFor, membershipMonthTotals, registerPayment, registerPaymentAuto, setAttendance, setMemberSessions, updateMember, voidLedgerEntry } from "../src/services/members";
 import { getDayFigures } from "../src/services/figures";
 import { getMonthGrid } from "../src/services/grid";
 import { computeSettlement } from "../src/services/settlement";
 import { syncAlerts } from "../src/services/alerts";
-import { dueDate, defaultPeriod, monthStatus } from "../src/domain/members";
+import { allocatePayment, dueDate, defaultPeriod, monthStatus, owedMonths, buildStatement } from "../src/domain/members";
 import { DomainError, type Actor } from "../src/services/common";
 import { freshDb, seed, type Seed } from "./helpers/db";
 
@@ -155,6 +155,26 @@ describe("la planilla de socios: sesiones del mes, cobro imputado y estado", () 
     await registerPayment(db, { actor: ale, memberId: m1, date: "2026-10-04", amount: 66000, method: "BANCO", now: NOW }); // ya no debe nada: queda a favor
     expect((await getMemberStatement(db, m1)).map((r) => [r.month, r.status, r.balance])).toEqual([["2026-09", "PAGO", -66000], ["2026-10", "PAGO", -66000]]); // el tercer cobro (principio de mes, sin deuda) cae en septiembre
     expect((await row(m1)).balance).toBe(-66000);
+  });
+  it("cobro automático: un solo monto se reparte entre los meses que debe y lo que sobra va al mes que paga", async () => {
+    await setMemberSessions(db, { actor: ale, memberId: m1, month: "2026-09", sessions: 4 }); // 66.000
+    await setMemberSessions(db, { actor: ale, memberId: m1, month: "2026-10", sessions: 4 }); // 66.000
+    await registerPayment(db, { actor: ale, memberId: m1, date: "2026-09-20", amount: 16000, method: "BANCO", period: "2026-09", now: NOW }); // septiembre parcial
+    expect((await row(m1)).owed).toEqual([{ period: "2026-09", amount: 50000 }, { period: "2026-10", amount: 66000 }]);
+    const parts = await registerPaymentAuto(db, { actor: ale, memberId: m1, date: TODAY, amount: 130000, method: "BANCO", now: NOW });
+    expect(parts).toEqual([{ period: "2026-09", amount: 50000 }, { period: "2026-10", amount: 80000 }]);
+    expect((await row(m1, "2026-09")).status).toBe("PAGO");
+    expect((await row(m1)).balance).toBe(-14000); // le quedan 14.000 a favor en octubre
+    expect((await getMemberLedger(db, m1)).filter((l) => l.kind === "PAGO" && l.date === TODAY)).toHaveLength(2);
+  });
+  it("reparto: el saldo a favor de un mes cubre deuda vieja y un adelantado sin deuda va al mes que paga", () => {
+    const rows = buildStatement([
+      { month: "2026-09", sessions: 4, charge: 60000, adjust: 0, paid: 40000 },
+      { month: "2026-10", sessions: 4, charge: 60000, adjust: 0, paid: 70000 },
+    ]);
+    expect(owedMonths(rows, "2026-10")).toEqual([{ period: "2026-09", amount: 10000 }]);
+    expect(allocatePayment([], 70000, "2026-12")).toEqual([{ period: "2026-12", amount: 70000 }]);
+    expect(allocatePayment([{ period: "2026-11", amount: 60000 }], 130000, "2026-12")).toEqual([{ period: "2026-11", amount: 60000 }, { period: "2026-12", amount: 70000 }]);
   });
   it("si un socio no paga, la deuda se arrastra mes a mes y no se pierde", async () => {
     await setMemberSessions(db, { actor: ale, memberId: m1, month: "2026-08", sessions: 4 }); // 66.000 sin pagar
