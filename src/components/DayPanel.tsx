@@ -59,7 +59,7 @@ export default function DayPanel({ day, grid, viewer, barberName }: { day: GridD
       {day.closed && day.note && <p className="muted">Nota: {day.note}</p>}
 
       {canClose && (
-        <div style={{ marginTop: 12 }}>
+        <div className="dayclose" style={{ marginTop: 12 }}>
           {noMoney && hasActivity && <div className="alert WARN">Cargá el dinero ingresado (efectivo, Brubank, MP…) en la grilla antes de cerrar.</div>}
           {needsNote && (
             <label className="field">

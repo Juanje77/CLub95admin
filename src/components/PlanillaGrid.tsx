@@ -5,6 +5,8 @@ import { formatARS } from "../domain/money";
 import { SERVICE_LABEL, SERVICE_TYPES } from "../domain/types";
 import type { GridDayCol, MonthGrid } from "../services/grid";
 import DayPanel from "./DayPanel";
+import { closeDayAction } from "../app/actions";
+import { useAction } from "./useAction";
 import type { QueueItem } from "../lib/offline-queue";
 import { useOfflineSave } from "./useOfflineSave";
 
@@ -48,6 +50,76 @@ function NumberCell({ value, editable, onSave, money, cell, pending }: { value: 
   );
 }
 
+
+/** Monto en pesos con teclado numérico: se guarda al salir del campo (o Enter), como la celda de la planilla. */
+function MoneyField({ label, value, disabled, onSave, testId }: { label: string; value: number; disabled: boolean; onSave: (n: number) => void; testId: string }) {
+  const [text, setText] = useState(value ? value.toLocaleString("es-AR") : "");
+  useEffect(() => setText(value ? value.toLocaleString("es-AR") : ""), [value]);
+  const commit = () => { const n = Number(text.replace(/[^\d]/g, "")) || 0; if (n !== value) onSave(n); setText(n ? n.toLocaleString("es-AR") : ""); };
+  return (
+    <label className="qmoney">
+      <span>{label}</span>
+      <input inputMode="numeric" placeholder="$ 0" aria-label={`Dinero ingresado en ${label}`} data-quickmoney={testId} disabled={disabled} value={text}
+        onChange={(e) => setText(e.target.value.replace(/[^\d.]/g, ""))} onFocus={(e) => e.currentTarget.select()}
+        onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+    </label>
+  );
+}
+
+/**
+ * Cierre de caja en el celular: lo ingresado en cada cuenta y el cambio (completan la planilla), contra lo que debe haber,
+ * con la diferencia al momento, la nota si no cierra y el botón para cerrar el día.
+ */
+function QuickClose({ day, rows, grid, viewer, offline }: { day: GridDayCol; rows: RowDef[]; grid: MonthGrid; viewer: Viewer; offline: ReturnType<typeof useOfflineSave> }) {
+  const [local, setLocal] = useState<Record<string, number>>({});
+  const [note, setNote] = useState("");
+  const { pending, run, toast } = useAction();
+  useEffect(() => setLocal({}), [grid, day.date]);
+  const money = rows.filter((r): r is Extract<RowDef, { kind: "input" }> => r.kind === "input" && !!r.money);
+  const accounts = money.filter((r) => r.key.startsWith("a-") && r.key !== "a-cambio");
+  const change = money.find((r) => r.key === "a-cambio");
+  const val = (r: Extract<RowDef, { kind: "input" }>) => { const k = r.item(day, 0).key; return local[k] ?? offline.pendingValue(k) ?? r.get(day) ?? 0; };
+  const save = (r: Extract<RowDef, { kind: "input" }>, n: number) => { setLocal((c) => ({ ...c, [r.item(day, 0).key]: n })); void offline.save(r.item(day, n)); };
+
+  const isFuture = day.date > grid.today;
+  const canEdit = !day.closed && !isFuture && (viewer.isAdmin || day.date === grid.today);
+  const income = day.result.income;
+  const declared = accounts.reduce((a, r) => a + val(r), 0);
+  const anyMoney = declared > 0 || (change ? val(change) > 0 : false);
+  const diff = anyMoney ? declared - income : null;
+  const needsNote = diff !== null && diff !== 0;
+  const busy = offline.saving > 0 || offline.pending > 0;
+
+  if (day.closed) return <div className="qclose"><span className="chip ok">Caja cerrada ✓</span>{day.note ? <span className="muted"> · {day.note}</span> : null}</div>;
+  if (!canEdit) return null;
+  return (
+    <details className="qgroup qclose" open={day.date === grid.today}>
+      <summary>Cerrar la caja<span className="muted"> · ventas del día {formatARS(income)}</span></summary>
+      <div className="qmoneygrid">
+        {accounts.map((r) => <MoneyField key={r.key} label={r.label} value={val(r)} disabled={!canEdit} testId={`${r.testId}|${day.date}`} onSave={(n) => save(r, n)} />)}
+        {change && <MoneyField label="Cambio dejado" value={val(change)} disabled={!canEdit} testId={`${change.testId}|${day.date}`} onSave={(n) => save(change, n)} />}
+      </div>
+      <div className="kv" style={{ marginTop: 8 }}>
+        <span>Total ingresos del día</span><b className="num">{formatARS(income)}</b>
+        <span>Ingresado</span><b className="num">{formatARS(declared)}</b>
+        <span>Diferencia</span><b className={`num ${diff === null ? "" : diff === 0 ? "okc" : "errc"}`} data-quickdiff>{diff === null ? "sin cargar" : diff === 0 ? "✓ cierra" : `${diff < 0 ? "faltan" : "sobran"} ${formatARS(Math.abs(diff))}`}</b>
+      </div>
+      {needsNote && (
+        <label className="field" style={{ marginTop: 8 }}>
+          <span>Nota obligatoria: ¿por qué {diff! < 0 ? "faltan" : "sobran"}?</span>
+          <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ej.: un cliente transfiere mañana" />
+        </label>
+      )}
+      {!anyMoney && income > 0 && <p className="muted" style={{ margin: "6px 0" }}>Cargá cuánto entró en cada cuenta para poder cerrar.</p>}
+      <button type="button" className="big gold" style={{ marginTop: 10 }} disabled={pending || busy || (needsNote && !note.trim()) || (!anyMoney && income > 0)}
+        onClick={() => run(() => closeDayAction({ date: day.date, note }), () => setNote(""))}>
+        {busy ? "Guardando…" : "Cerrar el día"}
+        <small>Después de cerrar no se puede editar</small>
+      </button>
+      {toast}
+    </details>
+  );
+}
 
 const DAY_NAME = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 
@@ -121,7 +193,8 @@ function QuickDay({ day, rows, grid, viewer, offline, onDay, canPrev, canNext }:
           </details>
         ))
       )}
-      <p className="muted" style={{ margin: "8px 0 0", fontSize: ".8rem" }}>Cada toque se guarda solo. La plata ingresada y el cierre están abajo, en el resumen del día.</p>
+      <QuickClose day={day} rows={rows} grid={grid} viewer={viewer} offline={offline} />
+      <p className="muted" style={{ margin: "8px 0 0", fontSize: ".8rem" }}>Cada toque y cada monto se guardan solos y completan la planilla.</p>
     </section>
   );
 }

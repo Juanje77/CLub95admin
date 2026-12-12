@@ -91,13 +91,20 @@ await type("A|Efectivo", 12000);
 await type("A|Brubank", 90000);
 await calcIs("a-dif", "-6.700");
 await page.getByRole("button", { name: `Día ${Number(TODAY.slice(8))}`, exact: true }).click();
-await page.getByText(/Nota obligatoria/).waitFor();
+await page.getByText(/Nota obligatoria/).first().waitFor();
 check(await page.getByRole("button", { name: /Cerrar el día/ }).isDisabled(), "con diferencia no se puede cerrar sin nota");
+const quickClose = page.getByRole("region", { name: "Carga rápida del día" });
+check((await quickClose.locator("[data-quickdiff]").innerText()).includes("faltan"), "en el celular, Cerrar la caja muestra que faltan $ 6.700");
+await quickClose.locator(".qclose").scrollIntoViewIfNeeded();
+await shot("cerrar-caja-celular");
 await shot("diferencia-de-caja");
 
-// 6. Se corrige y se cierra
-await type("A|Brubank", 96700);
+// 6. Se corrige desde el celular (completa la planilla) y se cierra
+const brubankQuick = quickClose.locator(`input[data-quickmoney="A|Brubank|${TODAY}"]`);
+await brubankQuick.fill("96700");
+await brubankQuick.press("Enter");
 await calcIs("a-dif", "✓");
+check((await quickClose.locator("[data-quickdiff]").innerText()).includes("cierra"), "al cargar el monto en Cerrar la caja se completa la planilla y la caja cierra");
 await type("A|CAMBIO", 5000);
 await page.getByRole("button", { name: /Cerrar el día/ }).click();
 await page.getByText("Cerrado ✓").first().waitFor();

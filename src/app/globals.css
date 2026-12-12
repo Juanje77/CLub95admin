@@ -606,3 +606,9 @@ body:has(.chat) .chatfab { display: none; }
   table.gtable input, table.gtable select { border-color: var(--line); background: var(--card); font-size: 1rem; }
 }
 @media (max-width: 640px) { table.gtable tr.newrow { margin: 0; border-radius: 0; } }
+.quickday .qmoneygrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 6px; }
+.quickday .qmoney { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); }
+.quickday .qmoney input { min-height: 52px; font-size: 1.2rem; font-family: var(--mono); text-align: right; color: var(--ink); }
+.quickday .qclose .big { width: 100%; }
+.quickday div.qclose { margin-top: 10px; }
+@media (max-width: 899px) { .dayclose { display: none; } }
