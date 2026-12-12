@@ -535,3 +535,25 @@ table.grid.cuenta th:not(.label), table.grid.cuenta td { padding-left: 10px; pad
   .grid.cuenta .cobrorow .cell { min-width: 64px; }
   table.grid.cuenta th.label { max-width: 130px; white-space: normal; }
 }
+
+/* Asistente (chat de carga) */
+.chat { display: flex; flex-direction: column; gap: 8px; }
+.chatlog { display: flex; flex-direction: column; gap: 12px; min-height: 40vh; }
+.chathelp .chips { flex-wrap: wrap; }
+.turn { display: flex; flex-direction: column; gap: 6px; }
+.bubble { max-width: 92%; padding: 10px 12px; border-radius: 14px; line-height: 1.4; }
+.bubble p { margin: 0 0 8px; }
+.bubble.me { align-self: flex-end; background: var(--gold); color: #fff; border-bottom-right-radius: 4px; white-space: pre-wrap; }
+.bubble.bot { align-self: flex-start; background: var(--card); border: 1px solid var(--line, rgba(255,255,255,.08)); border-bottom-left-radius: 4px; width: 92%; }
+.bubble.bot.err { color: var(--err, #ff6b6b); }
+.proposal { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
+.proposal .ptxt { flex: 1; min-width: 0; }
+.proposal .ptxt small { display: block; color: var(--muted); }
+.proposal.descartado .ptxt { text-decoration: line-through; color: var(--muted); }
+.proposal .btn { min-height: 40px; }
+.chatbar { position: sticky; bottom: 76px; display: flex; gap: 8px; align-items: flex-end; background: var(--bg); padding: 8px 0; }
+.chatbar textarea { flex: 1; min-height: 46px; max-height: 140px; resize: vertical; font: inherit; }
+@media (min-width: 900px) { .chatbar { bottom: 0; } }
+.chatfab { position: fixed; right: 16px; bottom: 88px; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-size: 1.4rem; background: var(--gold); color: #fff; text-decoration: none; box-shadow: 0 6px 18px rgba(0,0,0,.4); z-index: 40; }
+@media (min-width: 900px) { .chatfab { bottom: 24px; right: 24px; } }
+body:has(.chat) .chatfab { display: none; }

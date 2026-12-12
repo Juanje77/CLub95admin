@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { endSession, requireUser, startSession } from "../lib/auth";
 import { db } from "../lib/db";
+import { interpretMessage } from "../services/assistant";
 import { formatARS, monthLabel, todayBA } from "../domain/money";
 import type { ServiceType } from "../domain/types";
 import { getSessionUser, loginWithPin, type SessionUser } from "../services/auth";
@@ -464,5 +465,26 @@ export async function voidBarberPaymentAction(p: { id: string; reason: string })
   return run(async (actor) => {
     await voidBarberPayment(db, { actor, ...p });
     return "Pago anulado.";
+  });
+}
+
+// --- Asistente: escribir lo que pasó y la app propone qué cargar (se confirma antes de guardar) ---------------------------
+
+export async function askAssistant(p: { text: string }) {
+  return run(async (actor) => {
+    const r = await interpretMessage(db, { actor, text: p.text, today: todayBA() });
+    return { message: r.reply, data: r };
+  });
+}
+
+/** Suma unidades vendidas de un producto al día (lo mismo que subir la celda de la planilla). */
+export async function addProductUnits(p: { date: string; productId: string; quantity: number }) {
+  return run(async (actor) => {
+    const quantity = int(p.quantity);
+    if (quantity <= 0) throw new DomainError("CANTIDAD_INVALIDA", "La cantidad debe ser mayor a 0.");
+    const rows = await db.sale.findMany({ where: { date: p.date, userId: null, kind: "PRODUCT", productId: p.productId, deletedAt: null } });
+    const before = rows.reduce((a, r) => a + r.quantity, 0);
+    await setProductCount(db, { actor, date: p.date, productId: p.productId, count: before + quantity });
+    return `Venta cargada: ${before + quantity} en el día.`;
   });
 }

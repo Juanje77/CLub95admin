@@ -69,6 +69,15 @@ Las compras de mercadería (`REPOSICION`) no restan del resultado: su costo ya e
 - **Retiros en efectivo: el banco primero.** Los pagos son casi todos por transferencia y los barberos cobran de lo recaudado en el banco. Solo si el banco no cubrió lo que les corresponde ese día pueden completar con efectivo: el faltante es *mano de obra total − transferencias ingresadas* y se reparte en proporción. Un retiro por encima de eso exige un motivo y avisa al admin (`RETIRO_EFECTIVO_EXCEDE`).
 - **Compensación de fin de mes:** compara lo que le corresponde a cada barbero (servicios + membresías que atendió + ajustes) contra lo que ya cobró (retiros en efectivo + transferencias a su cuenta propia). Positivo: el local le debe; negativo: cobró de más. Queda en borrador hasta que el admin la confirma. La parte de membresías sale sola de la asistencia.
 
+## Asistente (chat de carga)
+
+En **Más → Asistente** o con el botón 💬 (abajo a la derecha, solo dueño y admin) se escribe lo que pasó, como en un chat: "pagué la luz 45.000 con efectivo", "cobré a Matías 66 mil por transferencia", "vendí 2 pomadas", "ayer compré insumos 12.500 con la cuenta de Juan". Un mensaje puede traer varios movimientos.
+
+- Claude (modelo `claude-opus-5-5`, esfuerzo bajo, con respaldo automático si rechaza) convierte el mensaje en **propuestas**: gasto (fecha, concepto, monto y cuenta), cobro de socio (socio, monto y medio; se reparte solo entre los meses que debe) o venta de producto (producto y cantidad, que se suma a la planilla del día).
+- **Nada se guarda hasta tocar "Cargar"** en cada propuesta (o "Cargar los N"). Si entendió mal, ✕ la descarta. Se usan las mismas acciones que Gastos, Socios y la Planilla, con su auditoría.
+- Solo usa socios, productos y cuentas que existen; si un nombre es ambiguo, lo pregunta en vez de inventar. Las fechas nunca quedan en el futuro.
+- **Configuración:** necesita la variable `ANTHROPIC_API_KEY` en Vercel (Settings → Environment Variables), con una clave de https://console.anthropic.com. Sin clave, el chat avisa que falta. Cada mensaje cuesta una fracción de centavo de dólar.
+
 ## Membresías
 
 Funciona como la hoja de socios (`OCTUBRE 2026` de `Club95_v3.xlsx`): **una fila por socio y por mes**.

@@ -5,6 +5,7 @@ import { requireAdmin } from "../../lib/auth";
 export const dynamic = "force-dynamic";
 
 const ITEMS: { href: string; title: string; text: string }[] = [
+  { href: "/asistente", title: "Asistente (chat)", text: "Escribí \"pagué la luz 45.000\", \"cobré a Matías 66 mil\" o \"vendí 2 pomadas\" y la app lo carga cuando confirmás." },
   { href: "/panel", title: "Panel del dueño", text: "Resumen mensual, comparativo, ranking, días fuertes y flojos, descuadres. Exporta a Excel y PDF." },
   { href: "/barberos", title: "A pagar a los barberos", text: "Cuánto hay que pagarle a cada barbero: cortes, socios, lo que ya cobró y lo que falta. Registro de pagos." },
   { href: "/cuentas", title: "Cuentas bancarias", text: "Por dónde entra la plata: cuenta de Juan, de Jere y de Ale; lo que debería entrar, lo que ingresó y lo que se paga desde cada una." },

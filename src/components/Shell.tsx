@@ -41,6 +41,7 @@ export default async function Shell({ user, children, alertCount, wide }: { user
         </header>
         {children}
       </main>
+      {isAdmin(user) && <Link href="/asistente" className="chatfab" aria-label="Abrir el asistente para cargar escribiendo">💬</Link>}
       <TabNav admin={isAdmin(user)} alertCount={count} />
     </>
   );

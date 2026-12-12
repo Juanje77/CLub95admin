@@ -406,6 +406,17 @@ check(true, "se cobra en la misma fila (monto y Enter) y el socio sale de 'Deben
 await page.getByLabel("Buscar socio").fill("");
 await page.getByRole("button", { name: /^Todos/ }).click();
 
+// 9d3. Asistente: se escribe lo que pasó; sin clave de Claude configurada avisa qué falta (y no carga nada)
+await page.getByRole("link", { name: "Abrir el asistente para cargar escribiendo" }).click();
+await page.getByRole("heading", { name: "Asistente" }).waitFor();
+await page.getByLabel("Mensaje para el asistente").fill("pagué la luz 45.000 con efectivo");
+await page.getByLabel("Mensaje para el asistente").press("Enter");
+await page.getByText(/ANTHROPIC_API_KEY/).first().waitFor();
+check(true, "el asistente abre desde el botón 💬 y, sin clave, avisa que falta configurarla");
+await shot("asistente");
+await page.getByRole("link", { name: "Socios" }).click();
+await page.getByRole("region", { name: "Cuenta mensual de socios" }).waitFor();
+
 // 9e. Efectivo y cuentas de socios: efectivo a rendir, bebida y ganancia (aparte del día a día)
 await page.getByRole("link", { name: "Efectivo y cuentas" }).click();
 await page.getByRole("region", { name: "Efectivo a rendir" }).waitFor();
