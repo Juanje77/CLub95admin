@@ -48,6 +48,84 @@ function NumberCell({ value, editable, onSave, money, cell, pending }: { value: 
   );
 }
 
+
+const DAY_NAME = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+
+/**
+ * Carga rápida para el celular: el día elegido con botones grandes − / + por servicio, socios y productos.
+ * Cada toque se ve al instante y se guarda medio segundo después del último (con el mismo guardado sin señal de la planilla).
+ */
+function QuickDay({ day, rows, grid, viewer, offline, onDay, canPrev, canNext }: {
+  day: GridDayCol; rows: RowDef[]; grid: MonthGrid; viewer: Viewer; offline: ReturnType<typeof useOfflineSave>;
+  onDay: (delta: number) => void; canPrev: boolean; canNext: boolean;
+}) {
+  const [local, setLocal] = useState<Record<string, number>>({});
+  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  // Cuando llega el valor del servidor igual al que se tocó, se suelta el valor local.
+  useEffect(() => {
+    setLocal((cur) => {
+      const next = { ...cur };
+      for (const r of rows) if (r.kind === "input") { const k = r.item(day, 0).key; if (next[k] !== undefined && next[k] === r.get(day)) delete next[k]; }
+      return next;
+    });
+  }, [grid, day, rows]);
+  useEffect(() => () => { for (const t of Object.values(timers.current)) clearTimeout(t); }, []);
+
+  const groups: { title: string; items: Extract<RowDef, { kind: "input" }>[] }[] = [];
+  for (const r of rows) {
+    if (r.kind === "section") groups.push({ title: r.label, items: [] });
+    else if (r.kind === "input" && !r.money && groups.length) groups[groups.length - 1]!.items.push(r);
+  }
+  const visible = groups.filter((g) => g.items.length && g.items.some((r) => r.editable(day)));
+  // El barbero ve primero su bloque.
+  const me = grid.barbers.find((b) => b.id === viewer.id)?.name;
+  visible.sort((a, b) => Number(b.title.startsWith(me ?? "\u0000")) - Number(a.title.startsWith(me ?? "\u0000")));
+
+  const value = (r: Extract<RowDef, { kind: "input" }>) => { const k = r.item(day, 0).key; return local[k] ?? offline.pendingValue(k) ?? r.get(day) ?? 0; };
+  const bump = (r: Extract<RowDef, { kind: "input" }>, delta: number) => {
+    const k = r.item(day, 0).key;
+    const n = Math.max(0, value(r) + delta);
+    setLocal((cur) => ({ ...cur, [k]: n }));
+    clearTimeout(timers.current[k]);
+    timers.current[k] = setTimeout(() => void offline.save(r.item(day, n)), 500);
+  };
+  const label = `${DAY_NAME[wd(day.date)]} ${day.date.slice(8, 10)}/${day.date.slice(5, 7)}`;
+
+  return (
+    <section className="card quickday" aria-label="Carga rápida del día">
+      <div className="qhead">
+        <button type="button" className="btn" disabled={!canPrev} onClick={() => onDay(-1)} aria-label="Día anterior">←</button>
+        <div><b>{day.date === grid.today ? "Hoy" : "Día"}</b> · {label}{day.closed ? " 🔒" : ""}</div>
+        <button type="button" className="btn" disabled={!canNext} onClick={() => onDay(1)} aria-label="Día siguiente">→</button>
+      </div>
+      {visible.length === 0 ? (
+        <p className="muted" style={{ margin: "8px 0 0" }}>{day.closed ? "Este día está cerrado: no se puede cambiar." : day.date > grid.today ? "Todavía no llegó este día." : "Este día solo lo puede cambiar el admin."}</p>
+      ) : (
+        visible.map((g) => (
+          <details key={g.title} className="qgroup" open={!me || g.title.startsWith(me) || visible.length <= 2}>
+            <summary>{g.title}<span className="muted"> · {g.items.reduce((s, r) => s + value(r), 0)}</span></summary>
+            {g.items.map((r) => {
+              const v = value(r);
+              const can = r.editable(day);
+              return (
+                <div key={r.key} className="qrow">
+                  <span>{r.label}</span>
+                  <div className="stepper">
+                    <button type="button" className="btn" disabled={!can || v === 0} onClick={() => bump(r, -1)} aria-label={`Restar ${r.label} de ${g.title}`}>−</button>
+                    <b className="num" data-quick={`${r.testId}|${day.date}`}>{v}</b>
+                    <button type="button" className="btn primary" disabled={!can} onClick={() => bump(r, 1)} aria-label={`Sumar ${r.label} de ${g.title}`}>+</button>
+                  </div>
+                </div>
+              );
+            })}
+          </details>
+        ))
+      )}
+      <p className="muted" style={{ margin: "8px 0 0", fontSize: ".8rem" }}>Cada toque se guarda solo. La plata ingresada y el cierre están abajo, en el resumen del día.</p>
+    </section>
+  );
+}
+
 export default function PlanillaGrid({ grid, viewer, prevMonth, nextMonth, monthLabel }: { grid: MonthGrid; viewer: Viewer; prevMonth: string; nextMonth: string; monthLabel: string }) {
   const offline = useOfflineSave();
   const [selected, setSelected] = useState<string>(() => (grid.days.some((d) => d.date === grid.today) ? grid.today : (grid.days[0]?.date ?? grid.today)));
@@ -136,10 +214,24 @@ export default function PlanillaGrid({ grid, viewer, prevMonth, nextMonth, month
       </div>
       {offline.banner}
       {totals.gaps > 0 && <div className="alert WARN">Hay {totals.gaps} día{totals.gaps === 1 ? "" : "s"} con diferencia de caja este mes.</div>}
+
+      {selectedDay && (
+        <QuickDay
+          day={selectedDay}
+          rows={rows}
+          grid={grid}
+          viewer={viewer}
+          offline={offline}
+          canPrev={grid.days[0]?.date !== selected}
+          canNext={grid.days.at(-1)?.date !== selected}
+          onDay={(delta) => { const i = grid.days.findIndex((d) => d.date === selected); const d = grid.days[i + delta]; if (d) setSelected(d.date); }}
+        />
+      )}
+      <details className="gridtoggle" open>
+        <summary>Planilla del mes (todos los días)</summary>
       <p className="muted" style={{ margin: "6px 0" }}>
         Escribí la <b>cantidad</b> y tocá afuera (o Enter) para guardar. Tocá el número del día para cerrarlo.{offline.saving > 0 ? " Guardando…" : ""}
       </p>
-
       <div className="gridwrap" role="region" aria-label="Planilla del mes" tabIndex={0}>
         <table className="grid">
           <thead>
@@ -202,6 +294,7 @@ export default function PlanillaGrid({ grid, viewer, prevMonth, nextMonth, month
           </tbody>
         </table>
       </div>
+      </details>
 
       {selectedDay && <DayPanel day={selectedDay} grid={grid} viewer={viewer} barberName={barberName} />}
     </>

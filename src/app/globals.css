@@ -558,3 +558,51 @@ table.grid.cuenta th:not(.label), table.grid.cuenta td { padding-left: 10px; pad
 @media (min-width: 900px) { .chatfab { bottom: 24px; right: 24px; } }
 body:has(.chat) .chatfab { display: none; }
 .bubble .chips, .chathelp .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+
+/* Planilla en el celular: carga rápida con − / + */
+.quickday { margin: 8px 0; }
+.quickday .qhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 1.05rem; }
+.quickday .qhead .btn { min-width: 48px; min-height: 48px; }
+.quickday .qgroup { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 4px; }
+.quickday .qgroup > summary { cursor: pointer; font-weight: 700; padding: 10px 0; list-style-position: inside; }
+.quickday .qrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; }
+.quickday .stepper { display: flex; align-items: center; gap: 10px; }
+.quickday .stepper .btn { width: 52px; height: 52px; min-height: 52px; padding: 0; font-size: 1.6rem; line-height: 1; border-radius: 14px; }
+.quickday .stepper b { min-width: 34px; text-align: center; font-size: 1.35rem; }
+.gridtoggle > summary { display: none; }
+@media (max-width: 899px) {
+  .gridtoggle > summary { display: list-item; cursor: pointer; font-weight: 700; padding: 10px 0; }
+}
+@media (min-width: 900px) { .quickday { display: none; } }
+.usermenu { position: relative; }
+.usermenu > summary { list-style: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--card-2); border: 1px solid var(--line); font-weight: 800; cursor: pointer; }
+.usermenu > summary::-webkit-details-marker { display: none; }
+.usermenu .menu { position: absolute; right: 0; top: 52px; z-index: 50; min-width: 180px; display: flex; flex-direction: column; gap: 8px; padding: 12px; box-shadow: var(--shadow); }
+
+/* Avisos en una línea y Gastos como tarjetas en el celular */
+.alertline .alerttext { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 640px) {
+  table.gtable, table.gtable tbody, table.gtable tfoot { display: block; width: 100%; }
+  table.gtable thead { display: none; }
+  table.gtable tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; padding: 12px; border-bottom: 1px solid var(--line); }
+  table.gtable td { display: flex; flex-direction: column; gap: 2px; padding: 0 !important; border: 0 !important; min-width: 0; }
+  table.gtable td[data-label]::before { content: attr(data-label); font-size: .72rem; color: var(--muted); }
+  table.gtable td[data-label="Concepto"], table.gtable td[data-label="Detalle"], table.gtable td.addcell { grid-column: 1 / -1; }
+  table.gtable td input, table.gtable td select { width: 100%; min-height: 44px; }
+  table.gtable td.acts { grid-column: 1 / -1; flex-direction: row; justify-content: flex-end; gap: 8px; }
+  table.gtable tr.newrow { background: var(--gold-soft); border-radius: 12px; margin: 8px; }
+  table.gtable td.addcell .btn { width: 100%; min-height: 48px; }
+  table.gtable tfoot tr { grid-template-columns: 1fr auto; }
+  table.gtable tr > td[colspan] { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  table.gtable tfoot td[colspan="3"] { display: none; }
+  table.gtable tfoot td[colspan="2"] { grid-column: auto; }
+}
+@media (max-width: 640px) {
+  table.gtable { min-width: 0; }
+  table.gtable tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  table.gtable tr.newrow td { background: transparent; border: 0; }
+  table.gtable input, table.gtable select { border-color: var(--line); background: var(--card); font-size: 1rem; }
+}
+@media (max-width: 640px) { table.gtable tr.newrow { margin: 0; border-radius: 0; } }

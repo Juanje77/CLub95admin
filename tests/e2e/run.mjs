@@ -24,6 +24,7 @@ page.setDefaultTimeout(8000);
 let step = 0;
 const shot = (name) => page.screenshot({ path: `${SHOTS}/${String(++step).padStart(2, "0")}-${name}.png`, fullPage: false });
 const check = (cond, msg) => { if (!cond) throw new Error("FALLÓ: " + msg); console.log("ok  -", msg); };
+const openMenu = async () => { const d = page.locator("details.usermenu"); if (!(await d.evaluate((e) => e.open))) await d.locator("summary").click(); };
 const login = async (user, pin) => {
   await page.goto(BASE + "/login");
   await page.fill('input[name="username"]', user);
@@ -104,6 +105,7 @@ check((await cell("Lucio|CORTE").count()) === 0, "con el día cerrado las celdas
 await shot("dia-cerrado");
 
 // 7. Admin: efectivo acumulado, edita un día pasado y reabre
+await openMenu();
 await page.getByRole("button", { name: "Salir" }).click();
 await page.waitForURL(/login/);
 await login("ale", "2222");
@@ -546,12 +548,14 @@ await cocaRow.getByLabel(/Motivo/).fill("Conteo inicial");
 await cocaRow.getByRole("button", { name: "Ajustar stock" }).click();
 await page.getByText(/Stock: -?\d+ → 24/).waitFor();
 check(true, "se ajusta el stock con motivo");
+await openMenu();
 await page.getByRole("link", { name: "Mi PIN" }).click();
 await page.getByLabel("PIN actual").fill("2222");
 await page.getByLabel("PIN nuevo (4 a 8 números)").fill("7391");
 await page.getByLabel("Repetí el PIN nuevo").fill("7391");
 await page.getByRole("button", { name: "Cambiar mi PIN" }).click();
 await page.getByText("PIN actualizado.").waitFor();
+await openMenu();
 await page.getByRole("button", { name: "Salir" }).click();
 await page.waitForURL(/login/);
 await login("ale", "2222");
@@ -559,11 +563,25 @@ await page.getByText("Usuario o PIN incorrecto.").waitFor();
 await login("ale", "7391");
 await page.waitForURL(BASE + "/");
 check(true, "el PIN viejo deja de servir y el nuevo entra");
+await openMenu();
 await page.getByRole("button", { name: "Salir" }).click();
 await page.waitForURL(/login/);
 await login("jere", newPin);
 await page.waitForURL(BASE + "/");
 check(true, "el barbero entra con el PIN que le generó el admin");
+// Carga rápida del celular: botones − / + del día, primero el bloque del barbero
+const quick = page.getByRole("region", { name: "Carga rápida del día" });
+await quick.waitFor();
+const before = Number(await quick.locator(`[data-quick="Jere|BARBA_CEJAS|${TODAY}"]`).innerText());
+await quick.getByRole("button", { name: "Sumar Barba y cejas de Jere" }).click();
+await quick.getByRole("button", { name: "Sumar Barba y cejas de Jere" }).click();
+await quick.getByRole("button", { name: "Restar Barba y cejas de Jere" }).click();
+await page.waitForFunction(([d, n]) => document.querySelector(`input[data-cell="Jere|BARBA_CEJAS|${d}"]`)?.value === String(n), [TODAY, before + 1], { timeout: 10000 });
+check(true, "con − / + el barbero suma servicios del día y se guarda en la planilla");
+await page.reload();
+await page.waitForFunction(([d, n]) => document.querySelector(`[data-quick="Jere|BARBA_CEJAS|${d}"]`)?.textContent === String(n), [TODAY, before + 1]);
+check(true, "lo cargado con − / + sigue ahí al recargar");
+check(!(await quick.getByRole("button", { name: /Sumar Corte de Lucio/ }).count()), "el barbero no ve botones para cargarle a otro barbero");
 
 // 10b. Un barbero no entra al panel ni a las exportaciones
 await page.goto(BASE + "/panel");

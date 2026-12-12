@@ -1,3 +1,4 @@
+import Link from "next/link";
 import PlanillaGrid from "../components/PlanillaGrid";
 import Shell, { loadAlerts } from "../components/Shell";
 import { monthLabel, shiftMonth, todayBA } from "../domain/money";
@@ -17,9 +18,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
 
   return (
     <Shell user={user} alertCount={alerts.length} wide>
-      {alerts.slice(0, 2).map((a) => (
-        <div key={a.key} className={`alert ${a.severity}`}>{a.message}</div>
-      ))}
+      {alerts.length > 0 && (
+        <Link href="/alertas" className={`alert ${alerts[0]!.severity} alertline`} style={{ display: "block", textDecoration: "none", color: "inherit" }}>
+          <span className="alerttext">{alerts[0]!.message}</span>
+          {alerts.length > 1 ? <b> · ver los {alerts.length} avisos →</b> : <b> →</b>}
+        </Link>
+      )}
       <PlanillaGrid
         grid={grid}
         viewer={{ id: user.id, isAdmin: isAdmin(user) }}

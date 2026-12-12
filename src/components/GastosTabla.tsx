@@ -63,16 +63,16 @@ export default function GastosTabla({ rows, concepts, accounts, today, preset }:
           </thead>
           <tbody>
             <tr className="newrow">
-              <td><input type="date" aria-label="Fecha del gasto nuevo" value={draft.date} max={today} onChange={(e) => setDraft({ ...draft, date: e.target.value })} onKeyDown={onEnter} /></td>
-              <td><input ref={conceptRef} list="conceptos-gasto" aria-label="Concepto del gasto nuevo" placeholder="Ej.: LUZ" value={draft.concept} onChange={(e) => setDraft({ ...draft, concept: e.target.value })} onKeyDown={onEnter} /></td>
-              <td><input ref={amountRef} className="r" inputMode="numeric" aria-label="Monto del gasto nuevo" placeholder="0" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} onKeyDown={onEnter} /></td>
-              <td>
+              <td data-label="Fecha"><input type="date" aria-label="Fecha del gasto nuevo" value={draft.date} max={today} onChange={(e) => setDraft({ ...draft, date: e.target.value })} onKeyDown={onEnter} /></td>
+              <td data-label="Concepto"><input ref={conceptRef} list="conceptos-gasto" aria-label="Concepto del gasto nuevo" placeholder="Ej.: LUZ" value={draft.concept} onChange={(e) => setDraft({ ...draft, concept: e.target.value })} onKeyDown={onEnter} /></td>
+              <td data-label="Monto"><input ref={amountRef} className="r" inputMode="numeric" aria-label="Monto del gasto nuevo" placeholder="0" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} onKeyDown={onEnter} /></td>
+              <td data-label="Pagado con">
                 <select aria-label="Con qué se pagó el gasto nuevo" value={draft.accountKey} onChange={(e) => setDraft({ ...draft, accountKey: e.target.value })} onKeyDown={onEnter}>
                   {accounts.map((a) => <option key={a.key} value={a.key} title={a.label}>{short(a.label)}</option>)}
                 </select>
               </td>
-              <td><input aria-label="Detalle del gasto nuevo" placeholder="(opcional)" value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} onKeyDown={onEnter} /></td>
-              <td><button className="btn primary" type="button" disabled={pending || !draft.concept.trim() || num(draft.amount) <= 0} onClick={add}>Agregar</button></td>
+              <td data-label="Detalle"><input aria-label="Detalle del gasto nuevo" placeholder="(opcional)" value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} onKeyDown={onEnter} /></td>
+              <td className="addcell"><button className="btn primary" type="button" disabled={pending || !draft.concept.trim() || num(draft.amount) <= 0} onClick={add}>Agregar</button></td>
             </tr>
             {rows.map((r) => <EditRow key={`${r.id}-${r.date}-${r.concept}-${r.amount}-${r.accountKey}-${r.description}`} r={r} accounts={accounts} today={today} pending={pending} run={run} />)}
             {rows.length === 0 && <tr><td colSpan={6} className="muted" style={{ padding: 10 }}>Todavía no hay gastos este mes.</td></tr>}
@@ -105,16 +105,16 @@ function EditRow({ r, accounts, today, pending, run }: { r: ExpenseListRow; acco
   const onEnter = (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === "Enter") e.currentTarget.blur(); };
   return (
     <tr className={dirty ? "dirty" : undefined}>
-      <td><input type="date" aria-label={`Fecha de ${r.concept}`} value={v.date} max={today} onChange={(e) => setV({ ...v, date: e.target.value })} onBlur={blurSave} onKeyDown={onEnter} /></td>
-      <td><input list="conceptos-gasto" aria-label={`Concepto de ${r.concept}`} value={v.concept} onChange={(e) => setV({ ...v, concept: e.target.value })} onBlur={blurSave} onKeyDown={onEnter} /></td>
-      <td><input className="r" inputMode="numeric" aria-label={`Monto de ${r.concept}`} value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} onBlur={blurSave} onKeyDown={onEnter} /></td>
-      <td>
+      <td data-label="Fecha"><input type="date" aria-label={`Fecha de ${r.concept}`} value={v.date} max={today} onChange={(e) => setV({ ...v, date: e.target.value })} onBlur={blurSave} onKeyDown={onEnter} /></td>
+      <td data-label="Concepto"><input list="conceptos-gasto" aria-label={`Concepto de ${r.concept}`} value={v.concept} onChange={(e) => setV({ ...v, concept: e.target.value })} onBlur={blurSave} onKeyDown={onEnter} /></td>
+      <td data-label="Monto"><input className="r" inputMode="numeric" aria-label={`Monto de ${r.concept}`} value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} onBlur={blurSave} onKeyDown={onEnter} /></td>
+      <td data-label="Pagado con">
         <select aria-label={`Con qué se pagó ${r.concept}`} value={v.accountKey} onChange={(e) => { const next = { ...v, accountKey: e.target.value }; setV(next); save(next); }}>
           {!v.accountKey && <option value="">Sin indicar</option>}
           {accounts.map((a) => <option key={a.key} value={a.key} title={a.label}>{short(a.label)}</option>)}
         </select>
       </td>
-      <td><input aria-label={`Detalle de ${r.concept}`} value={v.description} onChange={(e) => setV({ ...v, description: e.target.value })} onBlur={blurSave} onKeyDown={onEnter} /></td>
+      <td data-label="Detalle"><input aria-label={`Detalle de ${r.concept}`} value={v.description} onChange={(e) => setV({ ...v, description: e.target.value })} onBlur={blurSave} onKeyDown={onEnter} /></td>
       <td className="acts">
         {r.hasReceipt && <a href={`/api/comprobante/${r.id}`} target="_blank" rel="noreferrer" aria-label="Ver comprobante">📎</a>}
         <button className="btn danger" type="button" disabled={pending} aria-label={`Borrar ${r.concept}`} onClick={() => { if (confirm(`¿Borrar el gasto ${r.concept} de ${formatARS(r.amount)}? Queda registrado quién lo borró.`)) run(() => removeExpense({ id: r.id })); }}>✕</button>

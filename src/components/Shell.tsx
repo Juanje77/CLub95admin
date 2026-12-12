@@ -30,14 +30,16 @@ export default async function Shell({ user, children, alertCount, wide }: { user
               </div>
             </div>
           </div>
-          <div className="row">
-            <Link className="btn" href="/cuenta" style={{ textDecoration: "none" }}>Mi PIN</Link>
-            <form action={logout}>
-              <button className="btn" type="submit">
-                Salir
-              </button>
-            </form>
-          </div>
+          <details className="usermenu">
+            <summary aria-label="Mi cuenta" title="Mi cuenta">{user.name.slice(0, 1).toUpperCase()}</summary>
+            <div className="menu card">
+              <b>{user.name}</b>
+              <Link className="btn" href="/cuenta" style={{ textDecoration: "none" }}>Mi PIN</Link>
+              <form action={logout}>
+                <button className="btn" type="submit" style={{ width: "100%" }}>Salir</button>
+              </form>
+            </div>
+          </details>
         </header>
         {children}
       </main>

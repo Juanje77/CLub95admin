@@ -31,6 +31,13 @@ Reglas de permisos: un barbero carga **lo suyo y solo hoy**; cargar un día pasa
 
 ---
 
+### En el celular
+
+- **Carga rápida del día:** arriba de la planilla, botones grandes **− / +** para cada servicio y socios de cada barbero, bebidas y ceras. Con ← → se cambia de día. Cada toque se ve al instante y se guarda solo (también sin señal). El barbero ve primero su bloque y solo puede cargar lo suyo del día de hoy. La planilla completa del mes queda debajo (se puede plegar).
+- **Avisos:** en la planilla se muestra uno solo, en dos renglones, con "ver los N avisos →".
+- **Mi PIN y Salir** están en el círculo con la inicial, arriba a la derecha.
+- **Gastos:** en el celular cada gasto es una tarjeta (fecha, concepto, monto, pagado con y detalle) en vez de una tabla ancha.
+
 ## Reglas de negocio vigentes (septiembre 2026)
 
 | | |
