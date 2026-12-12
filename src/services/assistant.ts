@@ -3,6 +3,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import { formatARS, formatDate } from "../domain/money";
+import { parseMessage, type Choice } from "../domain/chatparse";
 import { pickEffective } from "../domain/rules";
 import { DomainError, isAdmin, type Actor } from "./common";
 import { listExpenseAccounts } from "./expenses";
@@ -65,13 +66,17 @@ async function context(db: PrismaClient, today: string) {
 const WEEKDAY = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 
 /** Interpreta el mensaje y devuelve las propuestas validadas contra la base (nada se guarda). */
-export async function interpretMessage(db: PrismaClient, p: { actor: Actor; text: string; today: string }): Promise<{ reply: string; proposals: Proposal[] }> {
+export async function interpretMessage(db: PrismaClient, p: { actor: Actor; text: string; today: string }): Promise<{ reply: string; proposals: Proposal[]; choices: Choice[] }> {
   if (!isAdmin(p.actor)) throw new DomainError("SOLO_ADMIN", "El asistente es solo para el dueño o el admin.");
   const text = p.text.trim().slice(0, 2000);
   if (!text) throw new DomainError("MENSAJE_VACIO", "Escribí qué querés cargar.");
-  if (!process.env.ANTHROPIC_API_KEY) throw new DomainError("ASISTENTE_SIN_CLAVE", "El asistente no está configurado: falta la clave de Claude (ANTHROPIC_API_KEY) en Vercel.");
-
   const ctx = await context(db, p.today);
+  // Sin clave de Claude se usa el intérprete por reglas (sin IA): reconoce verbos, montos, fechas y nombres existentes.
+  if (!process.env.ANTHROPIC_API_KEY) {
+    const local = parseMessage(text, ctx, p.today);
+    return { ...finish(local.actions, local.notes.join(" "), ctx, p.today), choices: local.choices };
+  }
+
   const weekday = WEEKDAY[new Date(`${p.today}T12:00:00Z`).getUTCDay()];
   const lists = [
     `Hoy es ${weekday} ${p.today}.`,
@@ -99,18 +104,23 @@ export async function interpretMessage(db: PrismaClient, p: { actor: Actor; text
     if (e instanceof Anthropic.APIError) throw new DomainError("ASISTENTE_ERROR", "El asistente no respondió. Probá de nuevo.");
     throw e;
   }
-  if (response.stop_reason === "refusal") return { reply: "No puedo cargar ese mensaje. Probá escribirlo de otra forma.", proposals: [] };
+  if (response.stop_reason === "refusal") return { reply: "No puedo cargar ese mensaje. Probá escribirlo de otra forma.", proposals: [], choices: [] };
   const out = response.parsed_output;
-  if (!out) return { reply: "No entendí el mensaje. Probá con algo como: \"pagué la luz 45.000 con efectivo\".", proposals: [] };
+  if (!out) return { reply: "No entendí el mensaje. Probá con algo como: \"pagué la luz 45.000 con efectivo\".", proposals: [], choices: [] };
 
+  return { ...finish(out.actions, out.reply, ctx, p.today), choices: [] };
+}
+
+function finish(actions: RawAction[], reply: string, ctx: Ctx, today: string): { reply: string; proposals: Proposal[] } {
   const proposals: Proposal[] = [];
   const problems: string[] = [];
-  for (const a of out.actions) {
-    const r = toProposal(a, ctx, p.today);
+  for (const a of actions) {
+    const r = toProposal(a, ctx, today);
     if (typeof r === "string") problems.push(r);
     else proposals.push(r);
   }
-  return { reply: [out.reply, ...problems].filter(Boolean).join(" "), proposals };
+  const text = [reply, ...problems].filter(Boolean).join(" ");
+  return { reply: text || (proposals.length ? "Esto es lo que entendí. Tocá Cargar para guardarlo." : ""), proposals };
 }
 
 type Ctx = Awaited<ReturnType<typeof context>>;

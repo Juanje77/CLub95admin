@@ -557,3 +557,4 @@ table.grid.cuenta th:not(.label), table.grid.cuenta td { padding-left: 10px; pad
 .chatfab { position: fixed; right: 16px; bottom: 88px; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-size: 1.4rem; background: var(--gold); color: #fff; text-decoration: none; box-shadow: 0 6px 18px rgba(0,0,0,.4); z-index: 40; }
 @media (min-width: 900px) { .chatfab { bottom: 24px; right: 24px; } }
 body:has(.chat) .chatfab { display: none; }
+.bubble .chips, .chathelp .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }

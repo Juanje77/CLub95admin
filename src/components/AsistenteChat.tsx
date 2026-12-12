@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { addProductUnits, askAssistant, saveExpenseRowAction, saveMemberPayment, type ActionResult } from "../app/actions";
+import type { Choice } from "../domain/chatparse";
 import type { Proposal } from "../services/assistant";
 import { useAction } from "./useAction";
 
 type Status = "pendiente" | "cargado" | "descartado" | "error";
 interface Item { p: Proposal; status: Status; note?: string }
-interface Turn { id: number; text: string; reply?: string; items: Item[]; failed?: string }
+interface Turn { id: number; text: string; reply?: string; items: Item[]; choices?: Choice[]; failed?: string }
 
 const EXAMPLES = ["Pagué la luz 45.000 con efectivo", "Cobré a Matías 66 mil por transferencia", "Vendí 2 pomadas", "Ayer compré insumos 12.500 con la cuenta de Juan"];
 const HISTORY = "c95.asistente";
@@ -55,9 +56,9 @@ export default function AsistenteChat() {
         return r.ok ? { ...r, message: undefined } : { ok: true as const, data: null };
       },
       (r) => {
-        const d = r.data as { reply: string; proposals: Proposal[] } | null;
+        const d = r.data as { reply: string; proposals: Proposal[]; choices?: Choice[] } | null;
         if (!d) return;
-        setTurns((all) => all.map((x) => (x.id === id ? { ...x, reply: d.reply, items: d.proposals.map((p) => ({ p, status: "pendiente" as Status })) } : x)));
+        setTurns((all) => all.map((x) => (x.id === id ? { ...x, reply: d.reply, choices: d.choices ?? [], items: d.proposals.map((p) => ({ p, status: "pendiente" as Status })) } : x)));
         inputRef.current?.focus();
       },
     );
@@ -115,6 +116,11 @@ export default function AsistenteChat() {
                       )}
                     </div>
                   ))}
+                  {t.choices && t.choices.length > 0 && (
+                    <div className="chips" role="group" aria-label="Opciones">
+                      {t.choices.map((c) => <button key={c.label} type="button" className="pill" disabled={ask.pending} onClick={() => send(c.text)}>{c.label}</button>)}
+                    </div>
+                  )}
                   {pend > 1 && <button type="button" className="btn primary" disabled={act.pending} onClick={() => confirmAll(t)}>Cargar los {pend}</button>}
                 </div>
               )}

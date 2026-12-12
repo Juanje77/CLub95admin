@@ -73,10 +73,9 @@ Las compras de mercadería (`REPOSICION`) no restan del resultado: su costo ya e
 
 En **Más → Asistente** o con el botón 💬 (abajo a la derecha, solo dueño y admin) se escribe lo que pasó, como en un chat: "pagué la luz 45.000 con efectivo", "cobré a Matías 66 mil por transferencia", "vendí 2 pomadas", "ayer compré insumos 12.500 con la cuenta de Juan". Un mensaje puede traer varios movimientos.
 
-- Claude (modelo `claude-opus-5-5`, esfuerzo bajo, con respaldo automático si rechaza) convierte el mensaje en **propuestas**: gasto (fecha, concepto, monto y cuenta), cobro de socio (socio, monto y medio; se reparte solo entre los meses que debe) o venta de producto (producto y cantidad, que se suma a la planilla del día).
-- **Nada se guarda hasta tocar "Cargar"** en cada propuesta (o "Cargar los N"). Si entendió mal, ✕ la descarta. Se usan las mismas acciones que Gastos, Socios y la Planilla, con su auditoría.
-- Solo usa socios, productos y cuentas que existen; si un nombre es ambiguo, lo pregunta en vez de inventar. Las fechas nunca quedan en el futuro.
-- **Configuración:** necesita la variable `ANTHROPIC_API_KEY` en Vercel (Settings → Environment Variables), con una clave de https://console.anthropic.com. Sin clave, el chat avisa que falta. Cada mensaje cuesta una fracción de centavo de dólar.
+- **Funciona sin inteligencia artificial**: un intérprete por reglas (`src/domain/chatparse.ts`) reconoce el verbo ("pagué/compré" → gasto, "cobré/me pagó" → cobro de socio, "vendí" → venta), el monto ("45.000", "45 mil", "45k", "12 lucas", "1,5 millones"), la fecha ("ayer", "anteayer", "el lunes", "3/12"), el medio ("efectivo", "transferencia", "mp") y los nombres que ya existen (conceptos, cuentas por nombre o dueño, socios, productos; "pomada" = cera). Si un nombre se repite (varias ceras, dos Matías), muestra botones para elegir.
+- Si se configura `ANTHROPIC_API_KEY` en Vercel, en vez de las reglas usa Claude (`claude-opus-5-5`, esfuerzo bajo, respaldo automático si rechaza), que entiende frases más libres. Es opcional.
+- **Nada se guarda hasta tocar "Cargar"** en cada propuesta (o "Cargar los N"). Si entendió mal, ✕ la descarta. Se usan las mismas acciones que Gastos, Socios y la Planilla, con su auditoría. Las fechas nunca quedan en el futuro.
 
 ## Membresías
 

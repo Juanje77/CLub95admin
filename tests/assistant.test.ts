@@ -35,10 +35,9 @@ describe("asistente: validación de lo que propone Claude", () => {
 describe("asistente: configuración", () => {
   const prev = process.env.ANTHROPIC_API_KEY;
   afterEach(() => { if (prev === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = prev; });
-  it("sin clave avisa qué falta, y un barbero no puede usarlo", async () => {
+  it("un barbero no puede usarlo", async () => {
     delete process.env.ANTHROPIC_API_KEY;
     const db = {} as never;
-    await expect(interpretMessage(db, { actor: { id: "a", role: "ADMIN" } as never, text: "pagué la luz", today: TODAY })).rejects.toThrow(/ANTHROPIC_API_KEY/);
     await expect(interpretMessage(db, { actor: { id: "b", role: "BARBERO" } as never, text: "x", today: TODAY })).rejects.toBeInstanceOf(DomainError);
   });
 });
