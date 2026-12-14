@@ -333,7 +333,8 @@ nav.tabs .badge { top: 3px; margin-left: 8px; }
   header.top .logo, header.top .brand { display: none; }
   header.top { justify-content: flex-end; }
   header.top > div:first-child { order: 2; margin-left: auto; }
-  header.top > .row { order: 3; }
+  header.top > .row, header.top > .usermenu { order: 3; }
+  header.top > .usermenu { margin-left: 12px; }
 }
 @media print { body { padding-left: 0; } }
 
@@ -573,7 +574,9 @@ body:has(.chat) .chatfab { display: none; }
 @media (max-width: 899px) {
   .gridtoggle > summary { display: list-item; cursor: pointer; font-weight: 700; padding: 10px 0; }
 }
-@media (min-width: 900px) { .quickday { display: none; } }
+/* La carga rápida se ve en celular y en cualquier pantalla táctil (tablet acostada incluida); con mouse, la planilla. */
+@media (min-width: 900px) and (pointer: fine) { .quickday { display: none; } }
+@media (min-width: 900px) and (pointer: coarse) { .gridtoggle > summary { display: list-item; cursor: pointer; font-weight: 700; padding: 10px 0; } .dayclose { display: none; } }
 .usermenu { position: relative; }
 .usermenu > summary { list-style: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--card-2); border: 1px solid var(--line); font-weight: 800; cursor: pointer; }
 .usermenu > summary::-webkit-details-marker { display: none; }
@@ -657,3 +660,9 @@ body:has(.chat) .chatfab { display: none; }
 .msplit .b { background: #111; color: #fff; }
 .msplit b { font-size: 1.4rem; font-style: italic; }
 @media (max-width: 480px) { .mcols { grid-template-columns: 1fr; } }
+/* Tablet: la carga rápida en dos columnas (servicios a la izquierda, cierre a la derecha) */
+@media (min-width: 1000px) and (pointer: coarse) {
+  .quickday { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; align-items: start; }
+  .quickday > .qhead, .quickday > p { grid-column: 1 / -1; }
+  .quickday > .qclose { grid-column: 2; grid-row: 2 / span 20; border-top: 0; margin-top: 0; }
+}
