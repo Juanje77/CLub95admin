@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { PrismaClient } from "@prisma/client";
 import { addWithdrawal, getBoxBalance, reopenDay } from "../src/services/closing";
-import { closeDayFromGrid, getMonthGrid, monthDates, setChangeLeft, setDeclared, setMembershipCount, setProductCount, setServiceCount } from "../src/services/grid";
+import { closeDayFromGrid, getMonthGrid, monthDates, quickCharge, setChangeLeft, setDeclared, setMembershipCount, setProductCount, setServiceCount } from "../src/services/grid";
 import { getDayCoverage } from "../src/services/figures";
 import { syncAlerts } from "../src/services/alerts";
 import { DomainError, type Actor } from "../src/services/common";
@@ -249,5 +249,31 @@ describe("retiros en efectivo: el banco primero (sobre el total del día)", () =
     const w = a.find((x) => x.code === "RETIRO_EFECTIVO_EXCEDE")!;
     expect(w.audience).toEqual(["ADMIN", "DUENO"]);
     expect(w.message).toContain("Jere retiró $ 5.000");
+  });
+});
+
+describe("cobro en el momento (celular)", () => {
+  it("suma el servicio y su precio en la cuenta elegida; restar devuelve las dos cosas", async () => {
+    const corte = { kind: "SERVICE" as const, userId: ids.lucio, serviceType: "CORTE" as const };
+    const a = await quickCharge(db, { actor: lucio, date: DAY, target: corte, account: "EFECTIVO", delta: 1, now: NOW });
+    await quickCharge(db, { actor: lucio, date: DAY, target: corte, account: "MP_JERE", delta: 1, now: NOW });
+    let d = await grid();
+    expect(d.services[ids.lucio]?.CORTE).toBe(2);
+    expect(d.declared.EFECTIVO).toBe(a.price);
+    expect(d.declared.MP_JERE).toBe(a.price);
+    expect(d.prices.services.CORTE).toBe(a.price);
+    await quickCharge(db, { actor: lucio, date: DAY, target: corte, account: "MP_JERE", delta: -1, now: NOW });
+    d = await grid();
+    expect(d.services[ids.lucio]?.CORTE).toBe(1);
+    expect(d.declared.MP_JERE ?? 0).toBe(0);
+  });
+  it("productos con su precio, 'sin cobro' solo cuenta, y respeta permisos", async () => {
+    await quickCharge(db, { actor: lucio, date: DAY, target: { kind: "PRODUCT", productId: ceraId }, account: "BRUBANK", delta: 1, now: NOW });
+    await quickCharge(db, { actor: lucio, date: DAY, target: { kind: "PRODUCT", productId: ceraId }, account: null, delta: 1, now: NOW });
+    const d = await grid();
+    expect(d.products[ceraId]).toBe(2);
+    expect(d.declared.BRUBANK).toBe(25000);
+    expect(await code(quickCharge(db, { actor: lucio, date: DAY, target: { kind: "SERVICE", userId: ids.jere, serviceType: "CORTE" }, account: "EFECTIVO", delta: 1, now: NOW }))).toBe("SOLO_PROPIO");
+    expect(await code(quickCharge(db, { actor: lucio, date: DAY, target: { kind: "SERVICE", userId: ids.lucio, serviceType: "BARBA_CEJAS" }, account: null, delta: -1, now: NOW }))).toBe("CANTIDAD_INVALIDA");
   });
 });

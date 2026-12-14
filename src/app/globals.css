@@ -612,3 +612,7 @@ body:has(.chat) .chatfab { display: none; }
 .quickday .qclose .big { width: 100%; }
 .quickday div.qclose { margin-top: 10px; }
 @media (max-width: 899px) { .dayclose { display: none; } }
+.quickday .paychoose { background: var(--card-2); border: 1px solid var(--line); border-radius: 14px; padding: 10px; margin: 2px 0 8px; }
+.quickday .paybtns { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin-top: 6px; }
+.quickday .paybtns .btn { min-height: 48px; font-weight: 700; }
+.quickday .qrow small { display: block; font-size: .75rem; }

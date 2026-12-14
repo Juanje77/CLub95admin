@@ -9,7 +9,7 @@ import { formatARS, monthLabel, todayBA } from "../domain/money";
 import type { ServiceType } from "../domain/types";
 import { getSessionUser, loginWithPin, type SessionUser } from "../services/auth";
 import { addWithdrawal, markClosedDay, reopenDay, rendir } from "../services/closing";
-import { closeDayFromGrid, setChangeLeft, setDeclared, setMembershipCount, setProductCount, setServiceCount } from "../services/grid";
+import { closeDayFromGrid, quickCharge, setChangeLeft, setDeclared, setMembershipCount, setProductCount, setServiceCount, type QuickTarget } from "../services/grid";
 import { DomainError, isAdmin } from "../services/common";
 import { addBarberPayment, setBarberOpening, voidBarberPayment } from "../services/barberpay";
 import { addFundEntry, voidFundEntry } from "../services/memberfunds";
@@ -486,5 +486,13 @@ export async function addProductUnits(p: { date: string; productId: string; quan
     const before = rows.reduce((a, r) => a + r.quantity, 0);
     await setProductCount(db, { actor, date: p.date, productId: p.productId, count: before + quantity });
     return `Venta cargada: ${before + quantity} en el día.`;
+  });
+}
+
+/** Cobro en el momento desde el celular: un servicio o producto más (o menos) y su precio en la cuenta con que se pagó. */
+export async function quickChargeAction(p: { date: string; target: QuickTarget; account: string | null; delta: 1 | -1 }) {
+  return run(async (actor) => {
+    const r = await quickCharge(db, { actor, ...p });
+    return { message: p.account ? `${p.delta > 0 ? "Cobrado" : "Descontado"} ${formatARS(r.price)}.` : undefined, data: r };
   });
 }

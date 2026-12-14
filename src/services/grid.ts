@@ -183,6 +183,8 @@ export interface GridDayCol {
   /** Total ingresado − ingresos del día. null si todavía no se cargó nada de dinero. */
   difference: number | null;
   totalDeclared: number;
+  /** Precios vigentes ese día (para el cobro en el momento). */
+  prices: { services: Partial<Record<ServiceType, number>>; products: Record<string, number> };
   error?: string;
 }
 
@@ -261,7 +263,10 @@ export async function getMonthGrid(db: PrismaClient, month: string, now: Date = 
       }
     }
     const hasMoney = !!close && (totalDeclared > 0 || close.changeLeft > 0);
+    const servicePrices: Partial<Record<ServiceType, number>> = {};
+    for (const st of SERVICE_TYPES) { try { servicePrices[st] = priceFor(pricing.tariffs as TariffEntry[], st, date); } catch { /* sin tarifa vigente */ } }
     return {
+      prices: { services: servicePrices, products: Object.fromEntries(Object.values(catalog).map((c) => [c.id, c.price])) },
       date,
       closed: !!close && close.status === "CLOSED",
       services,
@@ -285,4 +290,48 @@ export async function getMonthGrid(db: PrismaClient, month: string, now: Date = 
     accounts: accountsSorted.map((a) => ({ key: a.key, name: a.name })),
     days,
   };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Cobro en el momento (celular): un servicio o producto más (o menos) y su precio en la cuenta con la que se pagó.
+// Suma en la misma planilla: la celda de la cantidad y la fila "Dinero ingresado" de esa cuenta.
+// ---------------------------------------------------------------------------------------------------------------------------
+
+export type QuickTarget = { kind: "SERVICE"; userId: string; serviceType: ServiceType } | { kind: "PRODUCT"; productId: string };
+
+/** `account` null = "sin cobro": solo cambia la cantidad. */
+export async function quickCharge(db: PrismaClient, p: { actor: Actor; date: string; target: QuickTarget; account: string | null; delta: 1 | -1; now?: Date }) {
+  if (p.delta !== 1 && p.delta !== -1) throw new DomainError("CANTIDAD_INVALIDA", "Se suma o se resta de a uno.");
+  const t = p.target;
+  const where = t.kind === "SERVICE"
+    ? { date: p.date, userId: t.userId, kind: "SERVICE", serviceType: t.serviceType, productId: null, deletedAt: null }
+    : { date: p.date, userId: null, kind: "PRODUCT", serviceType: null, productId: t.productId, deletedAt: null };
+  const rows = await db.sale.findMany({ where });
+  const count = rows.reduce((a, r) => a + r.quantity, 0) + p.delta;
+  if (count < 0) throw new DomainError("CANTIDAD_INVALIDA", "No hay nada para restar.");
+
+  let price: number;
+  if (t.kind === "SERVICE") {
+    const { tariffs } = await loadPricing(db);
+    try { price = priceFor(tariffs, t.serviceType, p.date); } catch { throw new DomainError("SIN_TARIFA", "Ese servicio no tiene precio vigente."); }
+  } else {
+    const prod = await db.product.findUnique({ where: { id: t.productId }, include: { prices: true } });
+    const pr = prod ? pickEffective(prod.prices, p.date) : undefined;
+    if (!pr) throw new DomainError("SIN_PRECIO", "Ese producto no tiene precio vigente.");
+    price = pr.price;
+  }
+
+  if (!p.account) {
+    if (t.kind === "SERVICE") await setServiceCount(db, { actor: p.actor, date: p.date, userId: t.userId, serviceType: t.serviceType, count, now: p.now });
+    else await setProductCount(db, { actor: p.actor, date: p.date, productId: t.productId, count, now: p.now });
+    return { count, price: 0, declared: null };
+  }
+  const close = await db.cashClose.findUnique({ where: { date: p.date }, include: { lines: true } });
+  const declaredBefore = (close?.lines ?? []).filter((l) => l.account === p.account).reduce((a, l) => a + l.amount, 0);
+  const declared = Math.max(0, declaredBefore + p.delta * price);
+
+  if (t.kind === "SERVICE") await setServiceCount(db, { actor: p.actor, date: p.date, userId: t.userId, serviceType: t.serviceType, count, now: p.now });
+  else await setProductCount(db, { actor: p.actor, date: p.date, productId: t.productId, count, now: p.now });
+  await setDeclared(db, { actor: p.actor, date: p.date, account: p.account, amount: declared, now: p.now });
+  return { count, price, declared };
 }

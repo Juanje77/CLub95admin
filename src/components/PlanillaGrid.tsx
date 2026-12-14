@@ -5,7 +5,8 @@ import { formatARS } from "../domain/money";
 import { SERVICE_LABEL, SERVICE_TYPES } from "../domain/types";
 import type { GridDayCol, MonthGrid } from "../services/grid";
 import DayPanel from "./DayPanel";
-import { closeDayAction } from "../app/actions";
+import { closeDayAction, quickChargeAction } from "../app/actions";
+import type { QuickTarget } from "../services/grid";
 import { useAction } from "./useAction";
 import type { QueueItem } from "../lib/offline-queue";
 import { useOfflineSave } from "./useOfflineSave";
@@ -22,7 +23,7 @@ interface Viewer {
 
 type RowDef =
   | { kind: "section"; key: string; label: string; hint?: string }
-  | { kind: "input"; key: string; testId: string; label: string; get: (d: GridDayCol) => number; editable: (d: GridDayCol) => boolean; item: (d: GridDayCol, n: number) => Omit<QueueItem, "at">; money?: boolean }
+  | { kind: "input"; key: string; testId: string; label: string; get: (d: GridDayCol) => number; editable: (d: GridDayCol) => boolean; item: (d: GridDayCol, n: number) => Omit<QueueItem, "at">; money?: boolean; charge?: { target: QuickTarget; price: (d: GridDayCol) => number | undefined } }
   | { kind: "calc"; key: string; label: string; get: (d: GridDayCol) => number | null; tone?: "strong" | "profit" | "diff"; sum?: boolean };
 
 function NumberCell({ value, editable, onSave, money, cell, pending }: { value: number; editable: boolean; onSave: (n: number) => void; money?: boolean; cell: string; pending?: boolean }) {
@@ -154,6 +155,30 @@ function QuickDay({ day, rows, grid, viewer, offline, onDay, canPrev, canNext }:
   visible.sort((a, b) => Number(b.title.startsWith(me ?? "\u0000")) - Number(a.title.startsWith(me ?? "\u0000")));
 
   const value = (r: Extract<RowDef, { kind: "input" }>) => { const k = r.item(day, 0).key; return local[k] ?? offline.pendingValue(k) ?? r.get(day) ?? 0; };
+  // Cobro en el momento: al tocar + en algo que se cobra, se elige con qué pagó y su precio suma a esa cuenta del cierre.
+  const [choosing, setChoosing] = useState<string | null>(null);
+  const charge = useAction();
+  const logKey = `c95.cobros.${day.date}`;
+  const readLog = (): { row: string; account: string | null }[] => { try { return JSON.parse(localStorage.getItem(logKey) ?? "[]"); } catch { return []; } };
+  const writeLog = (l: { row: string; account: string | null }[]) => { try { localStorage.setItem(logKey, JSON.stringify(l)); } catch { /* sin almacenamiento */ } };
+  // Todo lo que se cobra se suma y se resta en el servidor de a uno (sin pisar valores), en orden.
+  const pay = (r: Extract<RowDef, { kind: "input" }>, account: string | null) => {
+    const k = r.item(day, 0).key;
+    setChoosing(null);
+    setLocal((cur) => ({ ...cur, [k]: value(r) + 1 }));
+    charge.run(() => quickChargeAction({ date: day.date, target: r.charge!.target, account, delta: 1 }), () => writeLog([...readLog(), { row: r.key, account }]));
+  };
+  const minus = (r: Extract<RowDef, { kind: "input" }>) => {
+    if (!r.charge) return bump(r, -1);
+    // Se descuenta de la cuenta con la que se cobró el último en este celular; si no hay registro, solo la cantidad.
+    const log = readLog();
+    const i = log.map((x) => x.row).lastIndexOf(r.key);
+    const account = i >= 0 ? log[i]!.account : null;
+    const k = r.item(day, 0).key;
+    setLocal((cur) => ({ ...cur, [k]: Math.max(0, value(r) - 1) }));
+    charge.run(() => quickChargeAction({ date: day.date, target: r.charge!.target, account, delta: -1 }), () => { if (i >= 0) writeLog(log.filter((_, j) => j !== i)); });
+  };
+  const plus = (r: Extract<RowDef, { kind: "input" }>) => (r.charge && grid.accounts.length ? setChoosing(choosing === r.key ? null : r.key) : bump(r, 1));
   const bump = (r: Extract<RowDef, { kind: "input" }>, delta: number) => {
     const k = r.item(day, 0).key;
     const n = Math.max(0, value(r) + delta);
@@ -180,21 +205,33 @@ function QuickDay({ day, rows, grid, viewer, offline, onDay, canPrev, canNext }:
               const v = value(r);
               const can = r.editable(day);
               return (
-                <div key={r.key} className="qrow">
-                  <span>{r.label}</span>
-                  <div className="stepper">
-                    <button type="button" className="btn" disabled={!can || v === 0} onClick={() => bump(r, -1)} aria-label={`Restar ${r.label} de ${g.title}`}>−</button>
-                    <b className="num" data-quick={`${r.testId}|${day.date}`}>{v}</b>
-                    <button type="button" className="btn primary" disabled={!can} onClick={() => bump(r, 1)} aria-label={`Sumar ${r.label} de ${g.title}`}>+</button>
+                <div key={r.key}>
+                  <div className="qrow">
+                    <span>{r.label}{r.charge?.price(day) ? <small className="muted"> {formatARS(r.charge.price(day)!)}</small> : null}</span>
+                    <div className="stepper">
+                      <button type="button" className="btn" disabled={!can || v === 0 || charge.pending} onClick={() => minus(r)} aria-label={`Restar ${r.label} de ${g.title}`}>−</button>
+                      <b className="num" data-quick={`${r.testId}|${day.date}`}>{v}</b>
+                      <button type="button" className="btn primary" disabled={!can || charge.pending} aria-expanded={r.charge ? choosing === r.key : undefined} onClick={() => plus(r)} aria-label={`Sumar ${r.label} de ${g.title}`}>+</button>
+                    </div>
                   </div>
+                  {choosing === r.key && (
+                    <div className="paychoose" role="group" aria-label={`Cómo pagó ${r.label}`}>
+                      <span className="muted">¿Cómo pagó?</span>
+                      <div className="paybtns">
+                        {grid.accounts.map((a) => <button key={a.key} type="button" className="btn" disabled={charge.pending} onClick={() => pay(r, a.key)}>{a.name}</button>)}
+                        <button type="button" className="btn ghost" disabled={charge.pending} onClick={() => pay(r, null)}>Sin cobro</button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })}
           </details>
         ))
       )}
+      {charge.toast}
       <QuickClose day={day} rows={rows} grid={grid} viewer={viewer} offline={offline} />
-      <p className="muted" style={{ margin: "8px 0 0", fontSize: ".8rem" }}>Cada toque y cada monto se guardan solos y completan la planilla.</p>
+      <p className="muted" style={{ margin: "8px 0 0", fontSize: ".8rem" }}>Al tocar + elegís cómo pagó: suma el servicio y su precio en esa cuenta del cierre. Todo completa la planilla.</p>
     </section>
   );
 }
@@ -225,6 +262,7 @@ export default function PlanillaGrid({ grid, viewer, prevMonth, nextMonth, month
           get: (d) => d.services[b.id]?.[t] ?? 0,
           editable: mine,
           item: (d, n) => ({ key: `cell:${b.id}-${t}:${d.date}`, action: "saveServiceCount", payload: { date: d.date, userId: b.id, serviceType: t, count: n }, value: n }),
+          charge: { target: { kind: "SERVICE", userId: b.id, serviceType: t }, price: (d) => d.prices.services[t] },
         });
       }
       out.push({ kind: "input", key: `${b.id}-socio`, testId: `${b.name}|SOCIO`, label: "Socios (membresía)", get: (d) => d.memberships[b.id] ?? 0, editable: mine, item: (d, n) => ({ key: `cell:${b.id}-socio:${d.date}`, action: "saveMembershipCount", payload: { date: d.date, userId: b.id, count: n }, value: n }) });
@@ -235,6 +273,7 @@ export default function PlanillaGrid({ grid, viewer, prevMonth, nextMonth, month
     const others = grid.products.filter((p) => p.kind !== "BEBIDA");
     const prodRow = (p: MonthGrid["products"][number]): RowDef => ({
       kind: "input", key: `p-${p.id}`, testId: `P|${p.name}`, label: p.name, get: (d) => d.products[p.id] ?? 0, editable: dayEditable, item: (d, n) => ({ key: `cell:p-${p.id}:${d.date}`, action: "saveProductCount", payload: { date: d.date, productId: p.id, count: n }, value: n }),
+      charge: { target: { kind: "PRODUCT", productId: p.id }, price: (d) => d.prices.products[p.id] },
     });
     if (drinks.length) out.push({ kind: "section", key: "s-bebidas", label: "Bebidas (sin corte)", hint: "cantidad vendida" }, ...drinks.map(prodRow));
     if (others.length) out.push({ kind: "section", key: "s-prod", label: "Ceras, polvo y aceite", hint: "cantidad vendida" }, ...others.map(prodRow));

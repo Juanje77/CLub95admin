@@ -34,6 +34,7 @@ Reglas de permisos: un barbero carga **lo suyo y solo hoy**; cargar un día pasa
 ### En el celular
 
 - **Carga rápida del día:** arriba de la planilla, botones grandes **− / +** para cada servicio y socios de cada barbero, bebidas y ceras. Con ← → se cambia de día. Cada toque se ve al instante y se guarda solo (también sin señal). El barbero ve primero su bloque y solo puede cargar lo suyo del día de hoy. La planilla completa del mes queda debajo (se puede plegar).
+- **Cobro en el momento:** al tocar **+** en un servicio, bebida o cera aparece "¿Cómo pagó?" con un botón por cuenta (Efectivo, Brubank, Mercado Pago…) y "Sin cobro". Al elegir, suma el servicio y su precio vigente en esa cuenta de "Dinero ingresado", así la caja se va completando sola. El **−** descuenta el último y, si se había cobrado desde ese celular, también la plata de la misma cuenta. Los socios (membresía) no se cobran acá: se suman directo.
 - **Cerrar la caja:** en la misma tarjeta, debajo de los servicios: cuánto entró en cada cuenta (efectivo, Brubank, Mercado Pago…) y el cambio dejado, con teclado numérico. Cada monto se guarda solo y completa las filas de "Dinero ingresado" de la planilla. Muestra al momento las ventas del día, lo ingresado y la diferencia ("✓ cierra" o "faltan / sobran $ X"); si no cierra pide la nota, y el botón **Cerrar el día** cierra la caja.
 - **Avisos:** en la planilla se muestra uno solo, en dos renglones, con "ver los N avisos →".
 - **Mi PIN y Salir** están en el círculo con la inicial, arriba a la derecha.
