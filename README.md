@@ -41,6 +41,10 @@ Reglas de permisos: un barbero carga **lo suyo y solo hoy**; cargar un día pasa
 - **Mi PIN y Salir** están en el círculo con la inicial, arriba a la derecha.
 - **Gastos:** en el celular cada gasto es una tarjeta (fecha, concepto, monto, pagado con y detalle) en vez de una tabla ancha.
 
+### Manual del barbero
+
+Sección **Manual** (en la barra de abajo de los barberos y en **Más** para el dueño/admin): el manual para barberos nuevos completo para leer en el celular, con índice, los 10 pasos de atención, membresía, higiene, horarios, cobros, normas y la primera semana. El botón **Bajar PDF** descarga el original (`public/manual-club95.pdf`, solo con sesión iniciada). Para actualizarlo, reemplazá el PDF y el texto de `src/app/manual/page.tsx`.
+
 ## Reglas de negocio vigentes (septiembre 2026)
 
 | | |

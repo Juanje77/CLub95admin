@@ -622,3 +622,38 @@ body:has(.chat) .chatfab { display: none; }
 .quickday .came { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
 .quickday .came .chip { display: inline-flex; align-items: center; gap: 4px; padding-right: 2px; }
 .quickday .came .x { min-width: 40px; min-height: 40px; border: 0; background: transparent; color: var(--muted); font-size: 1rem; cursor: pointer; }
+
+/* Manual del barbero */
+.mhero { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+.mindex { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 14px; margin-bottom: 12px; }
+.mindex a { display: flex; align-items: center; gap: 8px; min-height: 44px; color: inherit; text-decoration: none; font-weight: 600; }
+.mnum { display: inline-grid; place-items: center; min-width: 32px; height: 24px; padding: 0 6px; border-radius: 6px; background: var(--gold); color: #fff; font-size: .78rem; font-weight: 800; font-style: italic; }
+.msec { margin-bottom: 12px; scroll-margin-top: 12px; }
+.msec h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; text-transform: uppercase; font-style: italic; letter-spacing: .01em; }
+.msec h3 { margin: 14px 0 6px; }
+.mquote { border-left: 4px solid var(--gold); background: var(--gold-soft); padding: 10px 12px; border-radius: 0 10px 10px 0; font-weight: 700; }
+.msteps { list-style: none; counter-reset: paso; padding: 0; margin: 0; }
+.msteps li { counter-increment: paso; display: grid; grid-template-columns: 40px 1fr; grid-template-rows: auto auto; column-gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.msteps li::before { content: counter(paso); grid-row: 1 / 3; width: 36px; height: 36px; border-radius: 50%; background: var(--ink); color: var(--bg); display: grid; place-items: center; font-weight: 800; font-style: italic; }
+.msteps li b { color: var(--gold); text-transform: uppercase; font-style: italic; font-size: .9rem; }
+.mcols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 8px 0; }
+.mbox { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.mbox small { text-transform: uppercase; letter-spacing: .08em; font-size: .72rem; color: var(--muted); font-weight: 700; }
+.mbox.hot { background: var(--gold); color: #fff; border-color: var(--gold); }
+.mbox.dark { background: #111; color: #fff; border-color: #222; }
+.mbox.dark small, .mbox.dark span { color: #ccc; }
+.mbig { font-size: 1.7rem; font-weight: 900; font-style: italic; line-height: 1.1; }
+.hotc { color: var(--gold); }
+.mlist { padding-left: 20px; margin: 6px 0; }
+.mlist li { margin: 6px 0; }
+.mlist li::marker { color: var(--gold); }
+.mcheck { list-style: none; padding: 0; margin: 6px 0; }
+.mcheck li { position: relative; padding: 8px 0 8px 30px; border-bottom: 1px solid var(--line); }
+.mcheck li::before { content: ""; position: absolute; left: 0; top: 10px; width: 18px; height: 18px; border: 2px solid var(--gold); border-radius: 3px; }
+.mnote { border: 2px dashed var(--gold); border-radius: 10px; padding: 10px 12px; }
+.msplit { display: grid; grid-template-columns: 3fr 2fr; border-radius: 10px; overflow: hidden; margin: 8px 0; }
+.msplit span { padding: 12px; }
+.msplit .a { background: var(--gold); color: #fff; }
+.msplit .b { background: #111; color: #fff; }
+.msplit b { font-size: 1.4rem; font-style: italic; }
+@media (max-width: 480px) { .mcols { grid-template-columns: 1fr; } }

@@ -12,6 +12,7 @@ const ITEMS: { href: string; title: string; text: string }[] = [
   { href: "/socios?vista=cajas", title: "Cuentas de socios", text: "Efectivo a rendir, cuenta de bebida y ganancia de Lucio: saldos, rendiciones, compras y retiros." },
   { href: "/efectivo", title: "Efectivo", text: "Fila de efectivo acumulado, retiros de barberos y rendición al dueño." },
   { href: "/precios", title: "Precios", text: "Todos los precios juntos: servicios, planes de socios (Black/Gold), productos y stock, con fecha desde la que rigen." },
+  { href: "/manual", title: "Manual del barbero", text: "Atención paso a paso, membresía, higiene, horarios, cobros y la primera semana. Para los barberos nuevos; también se baja en PDF." },
   { href: "/auditoria", title: "Auditoría", text: "Quién cargó, modificó o borró cada cosa, y cuándo." },
   { href: "/config", title: "Configuración", text: "Equipo y comisiones, PIN de cada usuario." },
 ];
