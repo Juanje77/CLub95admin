@@ -602,6 +602,20 @@ await page.waitForFunction(([d, n]) => document.querySelector(`input[data-cell="
 await page.reload();
 await page.waitForFunction(([d, n]) => document.querySelector(`[data-quick="Jere|BARBA_CEJAS|${d}"]`)?.textContent === String(n), [TODAY, before + 1]);
 check(true, "lo cargado con − / + sigue ahí al recargar");
+// Socio que vino: se elige de la lista y queda la asistencia
+const socioCell = () => page.locator(`input[data-cell="Jere|SOCIO|${TODAY}"]`).inputValue().then((v) => Number(v || 0));
+const socBefore = await socioCell();
+await quick.getByRole("button", { name: "Sumar Socios (membresía) de Jere" }).click();
+const pick = quick.getByRole("group", { name: "Qué socio vino con Jere" });
+await pick.getByLabel("Buscar socio").fill("tomas");
+await shot("socio-elegir");
+await pick.getByRole("button", { name: "Tomás Gold" }).click();
+await quick.getByRole("button", { name: "Sacar la asistencia de Tomás Gold" }).waitFor();
+await page.waitForFunction(([d, n]) => Number(document.querySelector(`input[data-cell="Jere|SOCIO|${d}"]`)?.value || 0) === n, [TODAY, socBefore + 1], { timeout: 10000 });
+check(true, "al sumar un socio se elige quién vino: queda su asistencia y suma en la planilla");
+await quick.getByRole("button", { name: "Sacar la asistencia de Tomás Gold" }).click();
+await page.waitForFunction(([d, n]) => Number(document.querySelector(`input[data-cell="Jere|SOCIO|${d}"]`)?.value || 0) === n, [TODAY, socBefore], { timeout: 10000 });
+check(await quick.getByRole("button", { name: "Sacar la asistencia de Tomás Gold" }).count() === 0, "con ✕ se saca la asistencia y baja la planilla");
 check(!(await quick.getByRole("button", { name: /Sumar Corte de Lucio/ }).count()), "el barbero no ve botones para cargarle a otro barbero");
 
 // 10b. Un barbero no entra al panel ni a las exportaciones

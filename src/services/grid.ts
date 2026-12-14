@@ -7,6 +7,7 @@ import { audit, DomainError, type Actor, type Db } from "./common";
 import { closeDay } from "./closing";
 import { guardEdit } from "./sales";
 import { loadPricing } from "./figures";
+import { setAttendance } from "./members";
 
 const MAX_COUNT = 999;
 
@@ -334,4 +335,18 @@ export async function quickCharge(db: PrismaClient, p: { actor: Actor; date: str
   else await setProductCount(db, { actor: p.actor, date: p.date, productId: t.productId, count, now: p.now });
   await setDeclared(db, { actor: p.actor, date: p.date, account: p.account, amount: declared, now: p.now });
   return { count, price, declared };
+}
+
+/**
+ * Visita de socio desde el celular: se elige el socio, queda su asistencia (con el barbero que lo atendió)
+ * y la celda "Socios (membresía)" de ese barbero suma uno. Al sacarla, las dos cosas vuelven atrás.
+ */
+export async function quickMemberVisit(db: PrismaClient, p: { actor: Actor; date: string; userId: string; memberId: string; present: boolean; now?: Date }) {
+  await guardEdit(db, p.actor, p.date, p.userId, p.now ?? new Date());
+  const r = await setAttendance(db, { actor: p.actor, memberId: p.memberId, date: p.date, present: p.present, barberId: p.userId, now: p.now });
+  if (!r.changed) throw new DomainError("ASISTENCIA_SIN_CAMBIO", p.present ? "Ese socio ya tiene la asistencia marcada hoy." : "Ese socio no tenía asistencia ese día.");
+  const rows = await db.sale.findMany({ where: { date: p.date, userId: p.userId, kind: "MEMBERSHIP", deletedAt: null } });
+  const count = Math.max(0, rows.reduce((a, x) => a + x.quantity, 0) + (p.present ? 1 : -1));
+  await setMembershipCount(db, { actor: p.actor, date: p.date, userId: p.userId, count, now: p.now });
+  return { count };
 }

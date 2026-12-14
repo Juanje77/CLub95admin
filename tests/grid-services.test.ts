@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { PrismaClient } from "@prisma/client";
 import { addWithdrawal, getBoxBalance, reopenDay } from "../src/services/closing";
-import { closeDayFromGrid, getMonthGrid, monthDates, quickCharge, setChangeLeft, setDeclared, setMembershipCount, setProductCount, setServiceCount } from "../src/services/grid";
+import { closeDayFromGrid, getMonthGrid, monthDates, quickCharge, quickMemberVisit, setChangeLeft, setDeclared, setMembershipCount, setProductCount, setServiceCount } from "../src/services/grid";
 import { getDayCoverage } from "../src/services/figures";
 import { syncAlerts } from "../src/services/alerts";
 import { DomainError, type Actor } from "../src/services/common";
@@ -275,5 +275,20 @@ describe("cobro en el momento (celular)", () => {
     expect(d.declared.BRUBANK).toBe(25000);
     expect(await code(quickCharge(db, { actor: lucio, date: DAY, target: { kind: "SERVICE", userId: ids.jere, serviceType: "CORTE" }, account: "EFECTIVO", delta: 1, now: NOW }))).toBe("SOLO_PROPIO");
     expect(await code(quickCharge(db, { actor: lucio, date: DAY, target: { kind: "SERVICE", userId: ids.lucio, serviceType: "BARBA_CEJAS" }, account: null, delta: -1, now: NOW }))).toBe("CANTIDAD_INVALIDA");
+  });
+});
+
+describe("socio que vino (celular)", () => {
+  it("marca la asistencia con el barbero y suma en la planilla; sacarla resta; no duplica", async () => {
+    const m = await db.member.create({ data: { name: "Socio Test", plan: "BLACK", serviceType: "CORTE", payTiming: "INICIO", userId: ids.lucio, active: true } });
+    await quickMemberVisit(db, { actor: lucio, date: DAY, userId: ids.lucio, memberId: m.id, present: true, now: NOW });
+    expect((await grid()).memberships[ids.lucio]).toBe(1);
+    const att = await db.attendance.findFirst({ where: { memberId: m.id, date: DAY, deletedAt: null } });
+    expect(att?.userId).toBe(ids.lucio);
+    expect(await code(quickMemberVisit(db, { actor: lucio, date: DAY, userId: ids.lucio, memberId: m.id, present: true, now: NOW }))).toBe("ASISTENCIA_SIN_CAMBIO");
+    expect((await grid()).memberships[ids.lucio]).toBe(1);
+    expect(await code(quickMemberVisit(db, { actor: lucio, date: DAY, userId: ids.jere, memberId: m.id, present: true, now: NOW }))).toBe("SOLO_PROPIO");
+    await quickMemberVisit(db, { actor: lucio, date: DAY, userId: ids.lucio, memberId: m.id, present: false, now: NOW });
+    expect((await grid()).memberships[ids.lucio] ?? 0).toBe(0);
   });
 });

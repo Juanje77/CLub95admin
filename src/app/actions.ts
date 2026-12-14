@@ -9,7 +9,7 @@ import { formatARS, monthLabel, todayBA } from "../domain/money";
 import type { ServiceType } from "../domain/types";
 import { getSessionUser, loginWithPin, type SessionUser } from "../services/auth";
 import { addWithdrawal, markClosedDay, reopenDay, rendir } from "../services/closing";
-import { closeDayFromGrid, quickCharge, setChangeLeft, setDeclared, setMembershipCount, setProductCount, setServiceCount, type QuickTarget } from "../services/grid";
+import { closeDayFromGrid, quickCharge, quickMemberVisit, setChangeLeft, setDeclared, setMembershipCount, setProductCount, setServiceCount, type QuickTarget } from "../services/grid";
 import { DomainError, isAdmin } from "../services/common";
 import { addBarberPayment, setBarberOpening, voidBarberPayment } from "../services/barberpay";
 import { addFundEntry, voidFundEntry } from "../services/memberfunds";
@@ -494,5 +494,13 @@ export async function quickChargeAction(p: { date: string; target: QuickTarget; 
   return run(async (actor) => {
     const r = await quickCharge(db, { actor, ...p });
     return { message: p.account ? `${p.delta > 0 ? "Cobrado" : "Descontado"} ${formatARS(r.price)}.` : undefined, data: r };
+  });
+}
+
+/** Socio que vino (desde el celular): asistencia + suma en la planilla del barbero. */
+export async function quickMemberVisitAction(p: { date: string; userId: string; memberId: string; present: boolean }) {
+  return run(async (actor) => {
+    await quickMemberVisit(db, { actor, ...p });
+    return p.present ? "Asistencia del socio registrada." : "Asistencia sacada.";
   });
 }

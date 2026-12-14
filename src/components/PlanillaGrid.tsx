@@ -5,7 +5,7 @@ import { formatARS } from "../domain/money";
 import { SERVICE_LABEL, SERVICE_TYPES } from "../domain/types";
 import type { GridDayCol, MonthGrid } from "../services/grid";
 import DayPanel from "./DayPanel";
-import { closeDayAction, quickChargeAction } from "../app/actions";
+import { closeDayAction, quickChargeAction, quickMemberVisitAction } from "../app/actions";
 import type { QuickTarget } from "../services/grid";
 import { useAction } from "./useAction";
 import type { QueueItem } from "../lib/offline-queue";
@@ -21,9 +21,16 @@ interface Viewer {
   isAdmin: boolean;
 }
 
+export interface SociosData {
+  members: { id: string; name: string; userId: string | null }[];
+  /** Asistencias por día: qué socio vino y con qué barbero. */
+  visits: Record<string, { memberId: string; userId: string | null }[]>;
+}
+const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
 type RowDef =
   | { kind: "section"; key: string; label: string; hint?: string }
-  | { kind: "input"; key: string; testId: string; label: string; get: (d: GridDayCol) => number; editable: (d: GridDayCol) => boolean; item: (d: GridDayCol, n: number) => Omit<QueueItem, "at">; money?: boolean; charge?: { target: QuickTarget; price: (d: GridDayCol) => number | undefined } }
+  | { kind: "input"; key: string; testId: string; label: string; get: (d: GridDayCol) => number; editable: (d: GridDayCol) => boolean; item: (d: GridDayCol, n: number) => Omit<QueueItem, "at">; money?: boolean; charge?: { target: QuickTarget; price: (d: GridDayCol) => number | undefined }; memberOf?: string }
   | { kind: "calc"; key: string; label: string; get: (d: GridDayCol) => number | null; tone?: "strong" | "profit" | "diff"; sum?: boolean };
 
 function NumberCell({ value, editable, onSave, money, cell, pending }: { value: number; editable: boolean; onSave: (n: number) => void; money?: boolean; cell: string; pending?: boolean }) {
@@ -128,8 +135,8 @@ const DAY_NAME = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes
  * Carga rápida para el celular: el día elegido con botones grandes − / + por servicio, socios y productos.
  * Cada toque se ve al instante y se guarda medio segundo después del último (con el mismo guardado sin señal de la planilla).
  */
-function QuickDay({ day, rows, grid, viewer, offline, onDay, canPrev, canNext }: {
-  day: GridDayCol; rows: RowDef[]; grid: MonthGrid; viewer: Viewer; offline: ReturnType<typeof useOfflineSave>;
+function QuickDay({ day, rows, grid, viewer, offline, onDay, canPrev, canNext, socios }: {
+  day: GridDayCol; rows: RowDef[]; grid: MonthGrid; viewer: Viewer; offline: ReturnType<typeof useOfflineSave>; socios?: SociosData;
   onDay: (delta: number) => void; canPrev: boolean; canNext: boolean;
 }) {
   const [local, setLocal] = useState<Record<string, number>>({});
@@ -169,6 +176,10 @@ function QuickDay({ day, rows, grid, viewer, offline, onDay, canPrev, canNext }:
     charge.run(() => quickChargeAction({ date: day.date, target: r.charge!.target, account, delta: 1 }), () => writeLog([...readLog(), { row: r.key, account }]));
   };
   const minus = (r: Extract<RowDef, { kind: "input" }>) => {
+    if (r.memberOf) {
+      const last = cameToday(r.memberOf).at(-1);
+      return last ? visit(r, last.memberId, false) : bumpNow(r, -1);
+    }
     if (!r.charge) return bump(r, -1);
     // Se descuenta de la cuenta con la que se cobró el último en este celular; si no hay registro, solo la cantidad.
     const log = readLog();
@@ -178,7 +189,26 @@ function QuickDay({ day, rows, grid, viewer, offline, onDay, canPrev, canNext }:
     setLocal((cur) => ({ ...cur, [k]: Math.max(0, value(r) - 1) }));
     charge.run(() => quickChargeAction({ date: day.date, target: r.charge!.target, account, delta: -1 }), () => { if (i >= 0) writeLog(log.filter((_, j) => j !== i)); });
   };
-  const plus = (r: Extract<RowDef, { kind: "input" }>) => (r.charge && grid.accounts.length ? setChoosing(choosing === r.key ? null : r.key) : bump(r, 1));
+  // Socios: al sumar se elige quién vino (queda la asistencia); los que vinieron se ven abajo y se sacan con ✕.
+  const [q, setQ] = useState("");
+  const nameOf = (id: string) => socios?.members.find((m) => m.id === id)?.name ?? "Socio";
+  const cameToday = (barberId: string) => (socios?.visits[day.date] ?? []).filter((v) => v.userId === barberId);
+  const visit = (r: Extract<RowDef, { kind: "input" }>, memberId: string, present: boolean) => {
+    const k = r.item(day, 0).key;
+    setChoosing(null);
+    setQ("");
+    setLocal((cur) => ({ ...cur, [k]: Math.max(0, value(r) + (present ? 1 : -1)) }));
+    charge.run(() => quickMemberVisitAction({ date: day.date, userId: r.memberOf!, memberId, present }));
+  };
+  // Sin socio elegido: se guarda enseguida (sin esperar), para no cruzarse con las asistencias que van al servidor.
+  const bumpNow = (r: Extract<RowDef, { kind: "input" }>, delta: number) => {
+    const k = r.item(day, 0).key;
+    const n = Math.max(0, value(r) + delta);
+    setLocal((cur) => ({ ...cur, [k]: n }));
+    void offline.save(r.item(day, n));
+  };
+  const plus = (r: Extract<RowDef, { kind: "input" }>) =>
+    r.memberOf && socios ? setChoosing(choosing === r.key ? null : r.key) : (r.charge && grid.accounts.length ? setChoosing(choosing === r.key ? null : r.key) : bump(r, 1));
   const bump = (r: Extract<RowDef, { kind: "input" }>, delta: number) => {
     const k = r.item(day, 0).key;
     const n = Math.max(0, value(r) + delta);
@@ -214,7 +244,34 @@ function QuickDay({ day, rows, grid, viewer, offline, onDay, canPrev, canNext }:
                       <button type="button" className="btn primary" disabled={!can || charge.pending} aria-expanded={r.charge ? choosing === r.key : undefined} onClick={() => plus(r)} aria-label={`Sumar ${r.label} de ${g.title}`}>+</button>
                     </div>
                   </div>
-                  {choosing === r.key && (
+                  {r.memberOf && socios && cameToday(r.memberOf).length > 0 && (
+                    <div className="came" aria-label={`Socios que vinieron con ${g.title}`}>
+                      {cameToday(r.memberOf).map((v) => (
+                        <span key={v.memberId} className="chip">{nameOf(v.memberId)}
+                          <button type="button" className="x" disabled={!can || charge.pending} onClick={() => visit(r, v.memberId, false)} aria-label={`Sacar la asistencia de ${nameOf(v.memberId)}`}>✕</button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {choosing === r.key && r.memberOf && socios && (() => {
+                    const already = new Set((socios.visits[day.date] ?? []).map((v) => v.memberId));
+                    const list = socios.members
+                      .filter((m) => !already.has(m.id) && (!q.trim() || norm(m.name).includes(norm(q.trim()))))
+                      .sort((a, b) => Number(b.userId === r.memberOf) - Number(a.userId === r.memberOf) || a.name.localeCompare(b.name));
+                    return (
+                      <div className="paychoose" role="group" aria-label={`Qué socio vino con ${g.title}`}>
+                        <input type="search" placeholder="Buscar socio…" aria-label="Buscar socio" value={q} onChange={(e) => setQ(e.target.value)} />
+                        <div className="memberlist">
+                          {list.slice(0, 40).map((m) => (
+                            <button key={m.id} type="button" className={`btn ${m.userId === r.memberOf ? "" : "ghost"}`} disabled={charge.pending} onClick={() => visit(r, m.id, true)}>{m.name}</button>
+                          ))}
+                          {list.length === 0 && <span className="muted">No hay socios con ese nombre (o ya vinieron hoy).</span>}
+                        </div>
+                        <button type="button" className="btn ghost" disabled={charge.pending} onClick={() => { setChoosing(null); bumpNow(r, 1); }}>Sumar sin elegir socio</button>
+                      </div>
+                    );
+                  })()}
+                  {choosing === r.key && r.charge && (
                     <div className="paychoose" role="group" aria-label={`Cómo pagó ${r.label}`}>
                       <span className="muted">¿Cómo pagó?</span>
                       <div className="paybtns">
@@ -236,7 +293,7 @@ function QuickDay({ day, rows, grid, viewer, offline, onDay, canPrev, canNext }:
   );
 }
 
-export default function PlanillaGrid({ grid, viewer, prevMonth, nextMonth, monthLabel }: { grid: MonthGrid; viewer: Viewer; prevMonth: string; nextMonth: string; monthLabel: string }) {
+export default function PlanillaGrid({ grid, viewer, prevMonth, nextMonth, monthLabel, socios }: { grid: MonthGrid; viewer: Viewer; prevMonth: string; nextMonth: string; monthLabel: string; socios?: SociosData }) {
   const offline = useOfflineSave();
   const [selected, setSelected] = useState<string>(() => (grid.days.some((d) => d.date === grid.today) ? grid.today : (grid.days[0]?.date ?? grid.today)));
   const todayRef = useRef<HTMLTableCellElement | null>(null);
@@ -265,7 +322,7 @@ export default function PlanillaGrid({ grid, viewer, prevMonth, nextMonth, month
           charge: { target: { kind: "SERVICE", userId: b.id, serviceType: t }, price: (d) => d.prices.services[t] },
         });
       }
-      out.push({ kind: "input", key: `${b.id}-socio`, testId: `${b.name}|SOCIO`, label: "Socios (membresía)", get: (d) => d.memberships[b.id] ?? 0, editable: mine, item: (d, n) => ({ key: `cell:${b.id}-socio:${d.date}`, action: "saveMembershipCount", payload: { date: d.date, userId: b.id, count: n }, value: n }) });
+      out.push({ kind: "input", key: `${b.id}-socio`, testId: `${b.name}|SOCIO`, label: "Socios (membresía)", get: (d) => d.memberships[b.id] ?? 0, editable: mine, item: (d, n) => ({ key: `cell:${b.id}-socio:${d.date}`, action: "saveMembershipCount", payload: { date: d.date, userId: b.id, count: n }, value: n }), memberOf: b.id });
       out.push({ kind: "calc", key: `${b.id}-gen`, label: "Generado", get: (d) => d.result.barbers.find((x) => x.userId === b.id)?.gross ?? 0, sum: true });
       out.push({ kind: "calc", key: `${b.id}-mo`, label: "Mano de obra", get: (d) => d.result.barbers.find((x) => x.userId === b.id)?.labor ?? 0, sum: true });
     }
@@ -334,6 +391,7 @@ export default function PlanillaGrid({ grid, viewer, prevMonth, nextMonth, month
           grid={grid}
           viewer={viewer}
           offline={offline}
+          socios={socios}
           canPrev={grid.days[0]?.date !== selected}
           canNext={grid.days.at(-1)?.date !== selected}
           onDay={(delta) => { const i = grid.days.findIndex((d) => d.date === selected); const d = grid.days[i + delta]; if (d) setSelected(d.date); }}

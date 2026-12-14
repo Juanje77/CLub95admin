@@ -616,3 +616,9 @@ body:has(.chat) .chatfab { display: none; }
 .quickday .paybtns { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin-top: 6px; }
 .quickday .paybtns .btn { min-height: 48px; font-weight: 700; }
 .quickday .qrow small { display: block; font-size: .75rem; }
+.quickday .paychoose input[type="search"] { width: 100%; min-height: 46px; margin-bottom: 8px; }
+.quickday .memberlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; max-height: 260px; overflow-y: auto; margin-bottom: 8px; }
+.quickday .memberlist .btn { min-height: 46px; text-align: left; justify-content: flex-start; }
+.quickday .came { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.quickday .came .chip { display: inline-flex; align-items: center; gap: 4px; padding-right: 2px; }
+.quickday .came .x { min-width: 40px; min-height: 40px; border: 0; background: transparent; color: var(--muted); font-size: 1rem; cursor: pointer; }
