@@ -23,9 +23,15 @@ function Icon({ href }: { href: string }) {
 }
 
 // Los barberos ven lo que usan todos los días; el admin/dueño suma los módulos de gestión y "Más".
-export default function TabNav({ admin, alertCount }: { admin: boolean; alertCount: number }) {
+export default function TabNav({ admin, caja, alertCount }: { admin: boolean; caja?: boolean; alertCount: number }) {
   const path = usePathname();
-  const tabs = admin
+  const tabs = caja
+    ? [
+        { href: "/", label: "Planilla" },
+        { href: "/alertas", label: "Alertas" },
+        { href: "/manual", label: "Manual" },
+      ]
+    : admin
     ? [
         { href: "/", label: "Planilla" },
         { href: "/socios", label: "Socios" },

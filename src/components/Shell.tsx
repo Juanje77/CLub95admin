@@ -9,7 +9,7 @@ import TabNav from "./TabNav";
 
 export async function loadAlerts(user: SessionUser) {
   const all = await syncAlerts(db);
-  return alertsFor(all, user.role);
+  return alertsFor(all, user.role === "CAJA" ? "BARBERO" : user.role);
 }
 
 export default async function Shell({ user, children, alertCount, wide }: { user: SessionUser; children: React.ReactNode; alertCount?: number; wide?: boolean }) {
@@ -26,7 +26,7 @@ export default async function Shell({ user, children, alertCount, wide }: { user
                 CLUB <span>95</span>
               </div>
               <div className="muted">
-                {user.name} · {user.role === "DUENO" ? "dueño" : user.role === "ADMIN" ? "admin" : "barbero"}
+                {user.name} · {user.role === "DUENO" ? "dueño" : user.role === "ADMIN" ? "admin" : user.role === "CAJA" ? "caja" : "barbero"}
               </div>
             </div>
           </div>
@@ -44,7 +44,7 @@ export default async function Shell({ user, children, alertCount, wide }: { user
         {children}
       </main>
       {isAdmin(user) && <Link href="/asistente" className="chatfab" aria-label="Abrir el asistente para cargar escribiendo">💬</Link>}
-      <TabNav admin={isAdmin(user)} alertCount={count} />
+      <TabNav admin={isAdmin(user)} caja={user.role === "CAJA"} alertCount={count} />
     </>
   );
 }

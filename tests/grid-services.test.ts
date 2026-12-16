@@ -292,3 +292,28 @@ describe("socio que vino (celular)", () => {
     expect((await grid()).memberships[ids.lucio] ?? 0).toBe(0);
   });
 });
+
+describe("usuario Caja (tablet del local)", () => {
+  it("carga y cobra lo de cualquier barbero solo hoy, marca socios y cierra; no retira ni toca días pasados", async () => {
+    const { createCajaUser } = await import("../src/services/admin");
+    const { addWithdrawal } = await import("../src/services/closing");
+    const r = await createCajaUser(db, { actor: admin });
+    expect(r.pin).toMatch(/^\d{4}$/);
+    expect(await code(createCajaUser(db, { actor: admin }))).toBe("USUARIO_EXISTE");
+    expect(await code(createCajaUser(db, { actor: lucio, username: "caja2" }))).toBe("SOLO_ADMIN");
+    const cajaUser = await db.user.findUnique({ where: { username: "caja" } });
+    const caja = { id: cajaUser!.id, role: "CAJA" as const };
+    await quickCharge(db, { actor: caja, date: DAY, target: { kind: "SERVICE", userId: ids.jere, serviceType: "CORTE" }, account: "EFECTIVO", delta: 1, now: NOW });
+    await quickCharge(db, { actor: caja, date: DAY, target: { kind: "SERVICE", userId: ids.lucio, serviceType: "CORTE" }, account: "BRUBANK", delta: 1, now: NOW });
+    const m = await db.member.create({ data: { name: "Socio Caja", plan: "BLACK", serviceType: "CORTE", payTiming: "INICIO", userId: ids.lucio, active: true } });
+    await quickMemberVisit(db, { actor: caja, date: DAY, userId: ids.jere, memberId: m.id, present: true, now: NOW });
+    const d = await grid();
+    expect(d.services[ids.jere]?.CORTE).toBe(1);
+    expect(d.services[ids.lucio]?.CORTE).toBe(1);
+    expect(d.memberships[ids.jere]).toBe(1);
+    expect((await db.attendance.findFirst({ where: { memberId: m.id, date: DAY } }))?.userId).toBe(ids.jere);
+    expect(await code(setServiceCount(db, { actor: caja, date: "2026-10-02", userId: ids.jere, serviceType: "CORTE", count: 1, now: NOW }))).toBe("DIA_PASADO_REQUIERE_ADMIN");
+    expect(await code(addWithdrawal(db, { actor: caja, date: DAY, userId: ids.jere, amount: 1000 }))).toBe("SOLO_BARBERO");
+    expect(await code(closeDayFromGrid(db, { actor: caja, date: "2026-10-02", now: NOW }))).toBe("DIA_PASADO_REQUIERE_ADMIN");
+  });
+});

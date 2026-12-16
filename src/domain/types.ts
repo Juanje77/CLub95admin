@@ -7,7 +7,8 @@ export const SERVICE_LABEL: Record<ServiceType, string> = {
   BARBA_CEJAS: "Barba y cejas",
 };
 
-export type Role = "DUENO" | "ADMIN" | "BARBERO";
+/** CAJA: usuario de la tablet del local; carga y cobra lo de cualquier barbero, solo el día de hoy, y cierra la caja. */
+export type Role = "DUENO" | "ADMIN" | "BARBERO" | "CAJA";
 
 /** Regla de pago de un barbero, vigente desde `validFrom`. */
 export interface BarberRule {

@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { WithdrawForm, HandOverForm } from "../../components/CashForms";
 import Shell from "../../components/Shell";
 import { boxLedger, lastRendicionDate, type BoxKind } from "../../domain/cashbox";
@@ -14,6 +15,7 @@ const KIND: Record<string, string> = { CIERRE: "Cierre del día", RETIRO_BARBERO
 
 export default async function EfectivoPage() {
   const user = await requireUser();
+  if (user.role === "CAJA") redirect("/"); // la tablet del local solo usa la planilla
   const admin = isAdmin(user);
   const today = todayBA();
   const [entries, barbers, coverage] = await Promise.all([

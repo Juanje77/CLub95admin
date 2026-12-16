@@ -306,7 +306,7 @@ export async function setAttendance(db: PrismaClient, p: { actor: Actor; memberI
     if (p.present) {
       if (live) return { changed: false };
       // Barbero que atendió: el que marca (si es barbero) o el indicado / el asignado al socio.
-      const servedBy = admin ? (p.barberId ?? member.userId ?? (p.actor.id)) : p.actor.id;
+      const servedBy = admin ? (p.barberId ?? member.userId ?? (p.actor.id)) : p.actor.role === "CAJA" ? (p.barberId ?? member.userId ?? "") : p.actor.id;
       const barber = await tx.user.findUnique({ where: { id: servedBy } });
       if (!barber || !barber.isBarber) throw new DomainError("BARBERO_INVALIDO", "Elegí el barbero que lo atendió.");
       if (existing) await tx.attendance.update({ where: { id: existing.id }, data: { deletedAt: null, userId: servedBy, createdById: p.actor.id } });
@@ -316,7 +316,7 @@ export async function setAttendance(db: PrismaClient, p: { actor: Actor; memberI
     }
 
     if (!live) return { changed: false };
-    if (!admin && existing!.userId !== p.actor.id) throw new DomainError("SOLO_PROPIO", "Solo podés sacar las asistencias que marcaste vos.");
+    if (!admin && p.actor.role !== "CAJA" && existing!.userId !== p.actor.id) throw new DomainError("SOLO_PROPIO", "Solo podés sacar las asistencias que marcaste vos.");
     await tx.attendance.update({ where: { id: existing!.id }, data: { deletedAt: new Date() } });
     await audit(tx, { userId: p.actor.id, entity: "Attendance", entityId: `${p.memberId}:${p.date}`, action: "DELETE", before: { member: member.name, date: p.date } });
     return { changed: true };

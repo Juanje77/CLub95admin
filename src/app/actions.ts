@@ -16,7 +16,7 @@ import { addFundEntry, voidFundEntry } from "../services/memberfunds";
 import { applySociosImport, parseSociosSheet, planSociosImport, readSociosWorkbook, sociosSheets } from "../import/socios";
 import { addMemberPrice, adjustMember, copySessionsFromPreviousMonth, createMember, deleteMembers, registerPayment, registerPaymentAuto, setAttendance, editPayment, setMembersTiming, setPaymentsPeriod, setPlanPrice, setPaymentPeriod, setMemberSessions, updateMember, voidLedgerEntry } from "../services/members";
 import { saveExpenseRow, addExpense, addExtraIncome, createConcept, createRecurring, deleteExpense, deleteExtraIncome, deleteRecurring, setConceptActive, updateExpense } from "../services/expenses";
-import { addBarberRule, addProductPrice, addTariff, adjustStock, changeOwnPin, createBarber, createProduct, resetPin, setUserActive, updateProductSettings } from "../services/admin";
+import { addBarberRule, addProductPrice, addTariff, adjustStock, changeOwnPin, createBarber, createCajaUser, createProduct, resetPin, setUserActive, updateProductSettings } from "../services/admin";
 
 export type ActionResult = { ok: true; message?: string; data?: unknown } | { ok: false; error: string };
 
@@ -143,6 +143,13 @@ export async function adminCreateBarber(p: { name: string; username: string; val
   return run(async (actor) => {
     const r = await createBarber(db, { actor, ...p, commissionBp: int(p.commissionBp), drinkDeduction: int(p.drinkDeduction), drinkCost: int(p.drinkCost) });
     return { data: { pin: r.pin, name: r.user.name, username: r.user.username } };
+  });
+}
+
+export async function adminCreateCaja() {
+  return run(async (actor) => {
+    const r = await createCajaUser(db, { actor });
+    return { data: r };
   });
 }
 

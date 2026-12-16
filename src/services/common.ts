@@ -20,6 +20,8 @@ export class DomainError extends Error {
 }
 
 export const isAdmin = (a: Actor) => a.role === "ADMIN" || a.role === "DUENO";
+/** Usuario de la tablet del local (ver Role). */
+export const isCaja = (a: Actor) => a.role === "CAJA";
 
 export async function audit(db: Db, entry: { userId?: string | null; entity: string; entityId: string; action: string; before?: unknown; after?: unknown }) {
   await db.auditLog.create({

@@ -24,7 +24,7 @@ export async function closeDay(db: PrismaClient, p: CloseDayParams) {
   const now = p.now ?? new Date();
   const today = todayBA(now);
   if (p.date > today) throw new DomainError("FECHA_FUTURA", "No se puede cerrar la caja de un día futuro.");
-  if (p.actor.role === "BARBERO" && p.date !== today) {
+  if ((p.actor.role === "BARBERO" || p.actor.role === "CAJA") && p.date !== today) {
     throw new DomainError("DIA_PASADO_REQUIERE_ADMIN", "Cerrar o cargar un día pasado requiere permiso del admin.");
   }
   return db.$transaction(async (tx) => {
@@ -123,6 +123,7 @@ export async function getBoxBalance(db: Db): Promise<number> {
  */
 export async function addWithdrawal(db: PrismaClient, p: { date: string; actor: Actor; userId: string; amount: number; note?: string }) {
   if (!Number.isInteger(p.amount) || p.amount <= 0 || p.amount > 100_000_000) throw new DomainError("MONTO_INVALIDO", "El retiro debe ser un entero mayor a 0.");
+  if (p.actor.role === "CAJA") throw new DomainError("SOLO_BARBERO", "Los retiros los registra cada barbero desde su usuario.");
   if (p.actor.role === "BARBERO" && p.actor.id !== p.userId) throw new DomainError("SOLO_PROPIO", "Un barbero solo puede registrar sus propios retiros.");
   return db.$transaction(async (tx) => {
     const cov = (await getDayCoverage(tx, p.date)).find((c) => c.barberId === p.userId);

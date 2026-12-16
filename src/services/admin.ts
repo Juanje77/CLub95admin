@@ -52,7 +52,7 @@ export async function resetPin(db: PrismaClient, p: { actor: Actor; targetId: st
   if (p.actor.id === p.targetId) throw new DomainError("USAR_MI_PIN", "Para cambiar tu propio PIN usá \"Mi PIN\".");
   const target = await db.user.findUnique({ where: { id: p.targetId } });
   if (!target || target.deletedAt) throw new DomainError("USUARIO_INVALIDO", "Usuario inexistente.");
-  if (target.role !== "BARBERO" && p.actor.role !== "DUENO") throw new DomainError("SOLO_DUENO", "Solo el dueño puede resetear el PIN de un admin o del dueño.");
+  if (target.role !== "BARBERO" && target.role !== "CAJA" && p.actor.role !== "DUENO") throw new DomainError("SOLO_DUENO", "Solo el dueño puede resetear el PIN de un admin o del dueño.");
   const pin = generatePin();
   await db.user.update({ where: { id: target.id }, data: { pinHash: hashPin(pin), failedAttempts: 0, lockedUntil: null } });
   await audit(db, { userId: p.actor.id, entity: "User", entityId: target.id, action: "UPDATE", after: { pinReset: true } });
@@ -72,6 +72,22 @@ function checkRule(r: RuleInput) {
   for (const [label, v] of [["descuento de bebida", r.drinkDeduction], ["costo de la bebida", r.drinkCost]] as const) {
     if (!Number.isInteger(v) || v < 0 || v > 1_000_000) throw new DomainError("MONTO_INVALIDO", `El ${label} debe ser un entero mayor o igual a 0.`);
   }
+}
+
+/**
+ * Usuario "Caja" para la tablet del local: carga y cobra lo de cualquier barbero, solo el día de hoy, y cierra la caja.
+ * No es barbero (no cobra comisión) ni ve gastos, panel, precios ni configuración. Devuelve el PIN (se muestra una sola vez).
+ */
+export async function createCajaUser(db: PrismaClient, p: { actor: Actor; username?: string; name?: string }) {
+  requireAdmin(p.actor);
+  const username = (p.username ?? "caja").trim().toLowerCase();
+  const name = (p.name ?? "Caja").trim() || "Caja";
+  if (!/^[a-z0-9._-]{3,20}$/.test(username)) throw new DomainError("USUARIO_INVALIDO", "El usuario debe tener de 3 a 20 letras minúsculas, números, punto, guion o guion bajo.");
+  if (await db.user.findUnique({ where: { username } })) throw new DomainError("USUARIO_EXISTE", "Ya existe un usuario con ese nombre. Para un PIN nuevo, usá \"Resetear PIN\".");
+  const pin = generatePin();
+  const u = await db.user.create({ data: { username, name, role: "CAJA", isBarber: false, pinHash: hashPin(pin) } });
+  await audit(db, { userId: p.actor.id, entity: "User", entityId: u.id, action: "CREATE", after: { username, name, role: "CAJA" } });
+  return { pin, username, name };
 }
 
 export async function createBarber(db: PrismaClient, p: { actor: Actor; name: string; username: string; validFrom: string } & RuleInput & { now?: Date }) {

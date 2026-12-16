@@ -19,6 +19,8 @@ const fmt = (n: number) => (n === 0 ? "" : n.toLocaleString("es-AR"));
 interface Viewer {
   id: string;
   isAdmin: boolean;
+  /** Usuario de la tablet: carga lo de cualquier barbero, solo hoy. */
+  isCaja?: boolean;
 }
 
 export interface SociosData {
@@ -308,7 +310,7 @@ export default function PlanillaGrid({ grid, viewer, prevMonth, nextMonth, month
   const rows = useMemo<RowDef[]>(() => {
     const out: RowDef[] = [];
     for (const b of grid.barbers) {
-      const mine = (d: GridDayCol) => dayEditable(d) && (viewer.isAdmin || b.id === viewer.id);
+      const mine = (d: GridDayCol) => dayEditable(d) && (viewer.isAdmin || viewer.isCaja || b.id === viewer.id);
       out.push({ kind: "section", key: `s-${b.id}`, label: b.name + (b.active ? "" : " (ya no está)") });
       for (const t of SERVICE_TYPES) {
         out.push({

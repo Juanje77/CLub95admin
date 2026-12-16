@@ -45,6 +45,14 @@ Reglas de permisos: un barbero carga **lo suyo y solo hoy**; cargar un día pasa
 
 La app funciona en tablet y se instala como app (en Chrome: menú ⋮ → "Instalar app" o "Agregar a la pantalla principal"; en iPad con Safari: Compartir → "Agregar a inicio"). En cualquier pantalla táctil se muestra la **carga rápida** con botones grandes: en vertical, como en el celular; acostada, en dos columnas (servicios a la izquierda y cierre de caja a la derecha), con la planilla del mes debajo. Con mouse (computadora) se ve la planilla como siempre.
 
+### Usuario Caja (tablet del local)
+
+En **Más → Configuración** el dueño o el admin tocan **Crear usuario Caja**: se crea el usuario `caja` y su PIN se muestra **una sola vez** (si se pierde, "Resetear PIN"). Con ese usuario la tablet:
+
+- ve solo **Planilla, Alertas y Manual**;
+- carga servicios, socios (eligiendo quién vino), bebidas y ceras de **cualquier barbero**, con "¿Cómo pagó?", y **cierra la caja**, siempre **solo el día de hoy**;
+- no ve gastos, panel, socios, efectivo, precios ni configuración, y no registra retiros de los barberos (cada uno desde su usuario).
+
 ### Manual del barbero
 
 Sección **Manual** (en la barra de abajo de los barberos y en **Más** para el dueño/admin): el manual para barberos nuevos completo para leer en el celular, con índice, los 10 pasos de atención, membresía, higiene, horarios, cobros, normas y la primera semana. El botón **Bajar PDF** descarga el original (`public/manual-club95.pdf`, solo con sesión iniciada). Para actualizarlo, reemplazá el PDF y el texto de `src/app/manual/page.tsx`.

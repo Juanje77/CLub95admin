@@ -538,6 +538,12 @@ await jereRow.getByRole("button", { name: "Resetear PIN" }).click();
 await page.getByText("Nuevo PIN de Jere").waitFor();
 const newPin = (await page.locator(".alert.WARN .diff").first().innerText()).trim();
 check(/^\d{4}$/.test(newPin), "el reseteo muestra un PIN nuevo de 4 dígitos una sola vez");
+await page.getByRole("button", { name: "Ya lo anoté" }).click();
+await page.getByRole("button", { name: "Crear usuario Caja" }).click();
+await page.getByText(/Usuario "caja" creado/).waitFor();
+const cajaPin = (await page.locator(".alert.WARN .diff").first().innerText()).trim();
+check(/^\d{4}$/.test(cajaPin), "el admin crea el usuario Caja (tablet) y ve su PIN una vez");
+await page.getByRole("button", { name: "Ya lo anoté" }).click();
 await shot("config-pin-nuevo");
 // Precios: un solo lugar (desde el Panel) con servicios, planes de socios y productos
 await page.getByRole("link", { name: "Panel", exact: true }).click();
@@ -634,6 +640,21 @@ await page.waitForFunction(([d]) => document.querySelector(`button[data-att="Mat
 await att(TODAY).click();
 await page.waitForFunction(([d]) => document.querySelector(`button[data-att="Matías Arrue|${d}"]`)?.getAttribute("aria-pressed") === "true", [TODAY]);
 check(true, "el barbero destilda y vuelve a tildar su propia asistencia");
+
+// 12. Usuario Caja (tablet): carga lo de cualquier barbero hoy; no entra a gastos ni al panel
+await openMenu();
+await page.getByRole("button", { name: "Salir" }).click();
+await page.waitForURL(/login/);
+await login("caja", cajaPin);
+await page.waitForURL(BASE + "/");
+const navText = await page.locator("nav.tabs").innerText();
+check(/Planilla/.test(navText) && /Manual/.test(navText) && !/Gastos|Panel|Socios|Efectivo/.test(navText), "la Caja ve solo Planilla, Alertas y Manual");
+const quickCaja = page.getByRole("region", { name: "Carga rápida del día" });
+check((await quickCaja.getByRole("button", { name: "Sumar Corte de Lucio" }).count()) === 1 && (await quickCaja.getByRole("button", { name: "Sumar Corte de Jere" }).count()) === 1, "la Caja puede cargar a cualquier barbero");
+await page.goto(BASE + "/gastos");
+check(page.url() === BASE + "/", "la Caja que abre /gastos vuelve a la planilla");
+await page.goto(BASE + "/efectivo");
+check(page.url() === BASE + "/", "la Caja no entra a Efectivo");
 
 await browser.close();
 console.log("\nTODO OK — capturas en " + SHOTS);

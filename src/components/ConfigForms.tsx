@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { adminAddPrice, adminAddRule, adminAddTariff, adminAdjustStock, adminCreateBarber, adminCreateProduct, adminProductSettings, adminResetPin, adminSetActive, changePin } from "../app/actions";
+import { adminAddPrice, adminAddRule, adminAddTariff, adminAdjustStock, adminCreateBarber, adminCreateCaja, adminCreateProduct, adminProductSettings, adminResetPin, adminSetActive, changePin } from "../app/actions";
 import { formatARS, formatDate, todayBA } from "../domain/money";
 import { SERVICE_LABEL, SERVICE_TYPES, type ServiceType } from "../domain/types";
 import { useAction } from "./useAction";
@@ -96,15 +96,23 @@ function RuleForm({ user, onDone }: { user: UserView; onDone?: () => void }) {
 export function TeamSection({ users }: { users: UserView[] }) {
   const { pending, run, toast } = useAction();
   const [secret, setSecret] = useState<{ title: string; pin: string } | null>(null);
+  const hasCaja = users.some((u) => u.role === "CAJA");
   return (
     <>
       {secret && <SecretBox title={secret.title} pin={secret.pin} onClose={() => setSecret(null)} />}
+      {!hasCaja && (
+        <div className="card" style={{ marginBottom: 8 }}>
+          <b>Usuario Caja (tablet del local)</b>
+          <p className="muted" style={{ margin: "4px 0 8px" }}>Carga y cobra lo de cualquier barbero, marca socios y cierra la caja, solo el día de hoy. No ve gastos, panel, precios ni configuración.</p>
+          <button className="btn primary" type="button" disabled={pending} onClick={() => run(() => adminCreateCaja(), (r) => { const d = r.data as { pin: string; username: string }; setSecret({ title: `Usuario "${d.username}" creado. Su PIN`, pin: d.pin }); })}>Crear usuario Caja</button>
+        </div>
+      )}
       <ul className="list card" style={{ padding: "4px 14px" }}>
         {users.map((u) => (
           <li key={u.id} style={{ display: "block" }}>
             <div className="row spread">
               <span>
-                <b>{u.name}</b> <span className="muted">· {u.username} · {u.role === "DUENO" ? "dueño" : u.role === "ADMIN" ? "admin" : "barbero"}</span>
+                <b>{u.name}</b> <span className="muted">· {u.username} · {u.role === "DUENO" ? "dueño" : u.role === "ADMIN" ? "admin" : u.role === "CAJA" ? "caja (tablet)" : "barbero"}</span>
               </span>
               <span className={`chip ${u.active ? "ok" : "warn"}`}>{u.active ? "Activo" : "Inactivo"}</span>
             </div>

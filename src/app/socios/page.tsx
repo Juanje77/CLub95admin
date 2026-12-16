@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import SociosCobros from "../../components/SociosCobros";
 import SociosCajas from "../../components/SociosCajas";
 import SociosCuenta from "../../components/SociosCuenta";
@@ -15,6 +16,7 @@ export const dynamic = "force-dynamic";
 
 export default async function SociosPage({ searchParams }: { searchParams: Promise<{ mes?: string; socio?: string; vista?: string }> }) {
   const user = await requireUser();
+  if (user.role === "CAJA") redirect("/"); // la tablet del local solo usa la planilla
   const admin = isAdmin(user);
   const sp = await searchParams;
   const today = todayBA();

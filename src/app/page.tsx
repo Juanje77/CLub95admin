@@ -33,7 +33,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
       )}
       <PlanillaGrid
         grid={grid}
-        viewer={{ id: user.id, isAdmin: isAdmin(user) }}
+        viewer={{ id: user.id, isAdmin: isAdmin(user), isCaja: user.role === "CAJA" }}
         prevMonth={shiftMonth(month, -1)}
         nextMonth={shiftMonth(month, 1)}
         monthLabel={monthLabel(month)}

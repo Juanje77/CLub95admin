@@ -2,7 +2,7 @@ import type { PrismaClient } from "@prisma/client";
 import { priceFor, pickEffective } from "../domain/rules";
 import { todayBA } from "../domain/money";
 import type { ServiceType } from "../domain/types";
-import { audit, DomainError, isAdmin, type Actor } from "./common";
+import { audit, DomainError, isAdmin, isCaja, type Actor } from "./common";
 import { loadPricing } from "./figures";
 
 export const PAYMENT_METHODS = ["TRANSFERENCIA", "EFECTIVO", "MP"] as const;
@@ -19,7 +19,7 @@ export async function guardEdit(db: PrismaClient, actor: Actor, date: string, us
   if (date > today) throw new DomainError("FECHA_FUTURA", "No se pueden cargar ventas de un día futuro.");
   if (!isAdmin(actor)) {
     if (date !== today) throw new DomainError("DIA_PASADO_REQUIERE_ADMIN", "Cargar un día pasado requiere permiso del admin.");
-    if (userId && userId !== actor.id) throw new DomainError("SOLO_PROPIO", "Solo podés cargar tus propias ventas.");
+    if (userId && userId !== actor.id && !isCaja(actor)) throw new DomainError("SOLO_PROPIO", "Solo podés cargar tus propias ventas.");
   }
   const close = await db.cashClose.findUnique({ where: { date } });
   if (close && !close.deletedAt && close.status === "CLOSED") throw new DomainError("DIA_CERRADO", "La caja de ese día ya está cerrada. Solo el admin puede reabrirla.");
