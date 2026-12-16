@@ -5,7 +5,7 @@ import { z } from "zod";
 import { formatARS, formatDate } from "../domain/money";
 import { parseMessage, type Choice } from "../domain/chatparse";
 import { pickEffective } from "../domain/rules";
-import { DomainError, isAdmin, type Actor } from "./common";
+import { DomainError, isAdmin, isCaja, type Actor } from "./common";
 import { listExpenseAccounts } from "./expenses";
 
 /**
@@ -66,8 +66,8 @@ async function context(db: PrismaClient, today: string) {
 const WEEKDAY = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 
 /** Interpreta el mensaje y devuelve las propuestas validadas contra la base (nada se guarda). */
-export async function interpretMessage(db: PrismaClient, p: { actor: Actor; text: string; today: string }): Promise<{ reply: string; proposals: Proposal[]; choices: Choice[] }> {
-  if (!isAdmin(p.actor)) throw new DomainError("SOLO_ADMIN", "El asistente es solo para el dueño o el admin.");
+async function interpretAll(db: PrismaClient, p: { actor: Actor; text: string; today: string }): Promise<{ reply: string; proposals: Proposal[]; choices: Choice[] }> {
+  if (!isAdmin(p.actor) && !isCaja(p.actor)) throw new DomainError("SOLO_ADMIN", "El asistente es solo para el dueño, el admin o la caja.");
   const text = p.text.trim().slice(0, 2000);
   if (!text) throw new DomainError("MENSAJE_VACIO", "Escribí qué querés cargar.");
   const ctx = await context(db, p.today);
@@ -147,4 +147,21 @@ export function toProposal(a: RawAction, ctx: Ctx, today: string): Proposal | st
   if (!prod) return "No encontré ese producto.";
   const quantity = a.quantity && a.quantity > 0 ? a.quantity : 1;
   return { kind: "VENTA_PRODUCTO", date, productId: prod.id, productName: prod.name, quantity, summary: `Venta de ${quantity} ${prod.name}${prod.price ? ` (${formatARS(prod.price * quantity)})` : ""} · ${when}` };
+}
+
+/**
+ * Interpreta el mensaje. La Caja (tablet) solo carga gastos del día de hoy: lo demás se descarta con una explicación
+ * (los cobros y las ventas se cargan en la planilla con − / +).
+ */
+export async function interpretMessage(db: PrismaClient, p: { actor: Actor; text: string; today: string }): Promise<{ reply: string; proposals: Proposal[]; choices: Choice[] }> {
+  const r = await interpretAll(db, p);
+  if (!isCaja(p.actor)) return r;
+  const notes: string[] = [];
+  const proposals = r.proposals.filter((x) => {
+    if (x.kind !== "GASTO") { notes.push("Desde la caja el chat es solo para gastos: los cobros y las ventas se cargan en la planilla con − / +."); return false; }
+    if (x.date !== p.today) { notes.push("Desde la caja solo se cargan gastos de hoy."); return false; }
+    return true;
+  });
+  const reply = [proposals.length ? r.reply : "", ...new Set(notes)].filter(Boolean).join(" ");
+  return { reply: reply || r.reply, proposals, choices: r.choices.filter(() => false) };
 }

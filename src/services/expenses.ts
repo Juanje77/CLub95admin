@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 import { todayBA } from "../domain/money";
-import { audit, DomainError, isAdmin, type Actor, type Db } from "./common";
+import { audit, DomainError, isAdmin, isCaja, type Actor, type Db } from "./common";
 import { accountOwners } from "./bankaccounts";
 
 export const CATEGORIES = ["VARIABLE", "ESTRUCTURA", "INVERSION", "REPOSICION"] as const;
@@ -54,9 +54,9 @@ async function checkAccount(db: Db, key: string | null | undefined): Promise<str
 
 export async function addExpense(
   db: PrismaClient,
-  p: { actor: Actor; date: string; conceptId: string; amount: number; description?: string; receiptData?: string | null; accountKey?: string | null; now?: Date },
+  p: { actor: Actor; date: string; conceptId: string; amount: number; description?: string; receiptData?: string | null; accountKey?: string | null; now?: Date; trusted?: boolean },
 ) {
-  requireAdmin(p.actor);
+  if (!p.trusted) requireAdmin(p.actor);
   checkDate(p.date, p.now ?? new Date());
   checkAmount(p.amount);
   const receiptData = checkReceipt(p.receiptData);
@@ -214,7 +214,7 @@ export async function getReceipt(db: Db, id: string): Promise<string | null> {
  * Busca un concepto por nombre (sin importar mayúsculas). Si no existe lo crea como gasto variable, para poder cargar
  * los gastos en la tabla escribiendo el concepto como en la planilla.
  */
-export async function conceptByName(db: PrismaClient, p: { actor: Actor; name: string }) {
+export async function conceptByName(db: PrismaClient, p: { actor: Actor; name: string; trusted?: boolean }) {
   const name = p.name.trim().replace(/\s+/g, " ").toUpperCase();
   if (!name) throw new DomainError("CONCEPTO_INVALIDO", "Escribí el concepto del gasto.");
   if (name.length > 60) throw new DomainError("CONCEPTO_INVALIDO", "El concepto es demasiado largo.");
@@ -223,7 +223,7 @@ export async function conceptByName(db: PrismaClient, p: { actor: Actor; name: s
     if (!existing.active) throw new DomainError("CONCEPTO_INVALIDO", `El concepto ${name} está dado de baja: reactivalo en Conceptos.`);
     return existing;
   }
-  return createConcept(db, { actor: p.actor, name, category: "VARIABLE" });
+  return createConcept(db, { actor: p.actor, name, category: "VARIABLE", trusted: p.trusted });
 }
 
 /** Alta o corrección de un gasto desde la tabla: fecha, concepto (por nombre), monto, con qué se pagó y detalle. */
@@ -231,17 +231,23 @@ export async function saveExpenseRow(
   db: PrismaClient,
   p: { actor: Actor; id?: string; date: string; concept: string; amount: number; accountKey: string | null; description?: string; now?: Date },
 ) {
-  requireAdmin(p.actor);
+  // La Caja (tablet) solo da de alta gastos del día de hoy; no corrige ni borra (eso queda para el admin).
+  const caja = isCaja(p.actor);
+  if (caja) {
+    if (p.id) throw new DomainError("SOLO_ADMIN", "Para corregir un gasto pedíselo al admin.");
+    if (p.date !== todayBA(p.now ?? new Date())) throw new DomainError("CAJA_SOLO_HOY", "Desde la caja solo se cargan gastos de hoy.");
+  } else requireAdmin(p.actor);
   checkDate(p.date, p.now ?? new Date());
   checkAmount(p.amount);
   await checkAccount(db, p.accountKey);
-  const concept = await conceptByName(db, { actor: p.actor, name: p.concept });
+  const concept = await conceptByName(db, { actor: p.actor, name: p.concept, trusted: caja });
+  if (caja) return addExpense(db, { actor: p.actor, date: p.date, conceptId: concept.id, amount: p.amount, description: p.description, accountKey: p.accountKey, now: p.now, trusted: true });
   if (p.id) return updateExpense(db, { actor: p.actor, id: p.id, date: p.date, conceptId: concept.id, amount: p.amount, description: p.description ?? "", accountKey: p.accountKey, now: p.now });
   return addExpense(db, { actor: p.actor, date: p.date, conceptId: concept.id, amount: p.amount, description: p.description, accountKey: p.accountKey, now: p.now });
 }
 
-export async function createConcept(db: PrismaClient, p: { actor: Actor; name: string; category: string }) {
-  requireAdmin(p.actor);
+export async function createConcept(db: PrismaClient, p: { actor: Actor; name: string; category: string; trusted?: boolean }) {
+  if (!p.trusted) requireAdmin(p.actor);
   const name = p.name.trim().toUpperCase();
   if (!name) throw new DomainError("NOMBRE_OBLIGATORIO", "Ingresá el nombre del concepto.");
   if (!(CATEGORIES as readonly string[]).includes(p.category)) throw new DomainError("CATEGORIA_INVALIDA", "Categoría inválida.");

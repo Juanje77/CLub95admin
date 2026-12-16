@@ -10,6 +10,7 @@ const ICONS: Record<string, React.ReactNode> = {
   "/panel": <><path d="M4 20V10M10 20V4M16 20v-7M21 20H3" /></>,
   "/alertas": <><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z" /><path d="M10 21a2.2 2.2 0 0 0 4 0" /></>,
   "/mas": <><circle cx="6" cy="12" r="1.4" /><circle cx="12" cy="12" r="1.4" /><circle cx="18" cy="12" r="1.4" /></>,
+  "/asistente": <><path d="M4.5 6.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10l-4 3.5V16.5h0a2 2 0 0 1-1.5-2z" /><path d="M8.5 9.5h7M8.5 12.5h4.5" /></>,
   "/manual": <><path d="M5 4.5h9a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3z" /><path d="M5 16.5a3 3 0 0 1 3-3h9" /></>,
   "/efectivo": <><rect x="3" y="6.5" width="18" height="11" rx="2.5" /><circle cx="12" cy="12" r="2.6" /></>,
 };
@@ -28,6 +29,7 @@ export default function TabNav({ admin, caja, alertCount }: { admin: boolean; ca
   const tabs = caja
     ? [
         { href: "/", label: "Planilla" },
+        { href: "/asistente", label: "Gastos" },
         { href: "/alertas", label: "Alertas" },
         { href: "/manual", label: "Manual" },
       ]

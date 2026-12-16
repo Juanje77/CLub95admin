@@ -10,6 +10,7 @@ interface Item { p: Proposal; status: Status; note?: string }
 interface Turn { id: number; text: string; reply?: string; items: Item[]; choices?: Choice[]; failed?: string }
 
 const EXAMPLES = ["Pagué la luz 45.000 con efectivo", "Cobré a Matías 66 mil por transferencia", "Vendí 2 pomadas", "Ayer compré insumos 12.500 con la cuenta de Juan"];
+const EXPENSE_EXAMPLES = ["Compré café 3.500 con efectivo", "Pagué artículos de limpieza 8.200", "Compré agua 2.000"];
 const HISTORY = "c95.asistente";
 
 /** Lo que dispara cada propuesta al confirmarla: las mismas acciones que usan Gastos, Socios y la Planilla. */
@@ -23,7 +24,7 @@ function save(p: Proposal): Promise<ActionResult> {
  * Chat de carga: se escribe lo que pasó, el asistente propone los movimientos y cada uno se carga recién al tocar "Cargar".
  * Así nada entra por error: si entendió mal, se descarta y se escribe de nuevo.
  */
-export default function AsistenteChat() {
+export default function AsistenteChat({ onlyExpenses = false }: { onlyExpenses?: boolean }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [text, setText] = useState("");
   const ask = useAction();
@@ -87,7 +88,7 @@ export default function AsistenteChat() {
           <div className="card chathelp">
             <p style={{ marginTop: 0 }}>Escribí lo que pasó, como se lo dirías a alguien. Te muestro qué voy a cargar y lo guardo cuando toques <b>Cargar</b>.</p>
             <div className="chips">
-              {EXAMPLES.map((e) => <button key={e} type="button" className="pill" onClick={() => send(e)}>{e}</button>)}
+              {(onlyExpenses ? EXPENSE_EXAMPLES : EXAMPLES).map((e) => <button key={e} type="button" className="pill" onClick={() => send(e)}>{e}</button>)}
             </div>
           </div>
         )}
@@ -134,7 +135,7 @@ export default function AsistenteChat() {
           ref={inputRef}
           rows={1}
           aria-label="Mensaje para el asistente"
-          placeholder="Ej.: pagué el alquiler 300.000"
+          placeholder={onlyExpenses ? "Ej.: compré café 3.500" : "Ej.: pagué el alquiler 300.000"}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}

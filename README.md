@@ -49,7 +49,8 @@ La app funciona en tablet y se instala como app (en Chrome: menú ⋮ → "Insta
 
 En **Más → Configuración** el dueño o el admin tocan **Crear usuario Caja**: se crea el usuario `caja` y su PIN se muestra **una sola vez** (si se pierde, "Resetear PIN"). Con ese usuario la tablet:
 
-- ve solo **Planilla, Alertas y Manual**;
+- ve solo **Planilla, Gastos (chat), Alertas y Manual**;
+- en **Gastos** usa el chat para cargar **gastos de hoy** escribiendo ("compré café 3.500 con efectivo"); si el concepto no existe se crea como gasto variable. No corrige ni borra gastos (eso lo hace el admin en Gastos) y el chat no carga cobros ni ventas desde la caja;
 - carga servicios, socios (eligiendo quién vino), bebidas y ceras de **cualquier barbero**, con "¿Cómo pagó?", y **cierra la caja**, siempre **solo el día de hoy**;
 - no ve gastos, panel, socios, efectivo, precios ni configuración, y no registra retiros de los barberos (cada uno desde su usuario).
 

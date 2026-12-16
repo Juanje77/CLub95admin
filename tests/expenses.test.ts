@@ -231,3 +231,16 @@ describe("resumen de gastos tipo estado de resultados", () => {
     expect(h.byConcept.some((c) => c.concept === "LUZ")).toBe(false);
   });
 });
+
+describe("gastos desde la Caja (tablet)", () => {
+  it("da de alta gastos solo de hoy (crea el concepto si falta), no corrige, y un barbero no puede", async () => {
+    const caja: Actor = { id: (await db.user.create({ data: { username: "caja", name: "Caja", role: "CAJA", isBarber: false, pinHash: "x" } })).id, role: "CAJA" };
+    const e = await saveExpenseRow(db, { actor: caja, date: "2026-10-08", concept: "café", amount: 3500, accountKey: "EFECTIVO", now: NOW });
+    expect(e.amount).toBe(3500);
+    expect((await db.expenseConcept.findUnique({ where: { name: "CAFE" } }))?.category ?? (await db.expenseConcept.findUnique({ where: { name: "CAFÉ" } }))?.category).toBe("VARIABLE");
+    expect(await code(saveExpenseRow(db, { actor: caja, date: "2026-10-07", concept: "LUZ", amount: 100, accountKey: "EFECTIVO", now: NOW }))).toBe("CAJA_SOLO_HOY");
+    expect(await code(saveExpenseRow(db, { actor: caja, id: e.id, date: "2026-10-08", concept: "LUZ", amount: 100, accountKey: "EFECTIVO", now: NOW }))).toBe("SOLO_ADMIN");
+    expect(await code(saveExpenseRow(db, { actor: lucio, date: "2026-10-08", concept: "LUZ", amount: 100, accountKey: "EFECTIVO", now: NOW }))).toBe("SOLO_ADMIN");
+    expect(await code(addExpense(db, { actor: caja, date: "2026-10-08", conceptId: luz, amount: 100, now: NOW }))).toBe("SOLO_ADMIN");
+  });
+});

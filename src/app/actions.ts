@@ -206,7 +206,7 @@ export async function adminProductSettings(p: { productId: string; minStock?: nu
 
 export async function saveExpense(p: { date: string; conceptId: string; amount: number; description: string; receiptData: string | null; accountKey: string | null }) {
   return run(async (actor) => {
-    await addExpense(db, { actor, ...p, amount: int(p.amount) });
+    await addExpense(db, { actor, ...p, amount: int(p.amount), trusted: false }); // trusted nunca viene del cliente
     return "Gasto cargado.";
   });
 }
@@ -234,7 +234,7 @@ export async function removeExpense(p: { id: string }) {
 
 export async function saveConcept(p: { name: string; category: string }) {
   return run(async (actor) => {
-    await createConcept(db, { actor, ...p });
+    await createConcept(db, { actor, ...p, trusted: false }); // trusted nunca viene del cliente
     return "Concepto creado.";
   });
 }
