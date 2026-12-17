@@ -593,6 +593,13 @@ await quick.getByRole("group", { name: "Cómo pagó Barba y cejas" }).getByRole(
 await page.waitForFunction(([d, n]) => document.querySelector(`input[data-cell="Jere|BARBA_CEJAS|${d}"]`)?.value === String(n), [TODAY, before + 1], { timeout: 10000 });
 await page.waitForFunction(([d, e]) => Number(document.querySelector(`input[data-cell="A|Efectivo|${d}"]`)?.value || 0) > e, [TODAY, effBefore], { timeout: 10000 });
 check(true, "al tocar + y elegir Efectivo se suma el servicio y su precio en Efectivo del cierre");
+check(await quick.locator("#cerrar-caja").isVisible(), "después de cobrar, 'Cerrar la caja' sigue a la vista (no se pliega)");
+const ceras = quick.locator("details.qgroup", { hasText: "Ceras, polvo y aceite" });
+await ceras.locator("summary").click();
+await page.reload();
+await page.getByRole("region", { name: "Carga rápida del día" }).waitFor();
+check(await page.locator("details.qgroup", { hasText: "Ceras, polvo y aceite" }).evaluate((d) => d.open), "una sección abierta sigue abierta al recargar");
+await page.locator("details.qgroup", { hasText: "Ceras, polvo y aceite" }).locator("summary").click();
 await quick.getByRole("button", { name: "Sumar Barba y cejas de Jere" }).click();
 await quick.getByRole("group", { name: "Cómo pagó Barba y cejas" }).getByRole("button", { name: "Sin cobro" }).click();
 await page.waitForFunction(([d, n]) => document.querySelector(`input[data-cell="Jere|BARBA_CEJAS|${d}"]`)?.value === String(n), [TODAY, before + 2], { timeout: 10000 });

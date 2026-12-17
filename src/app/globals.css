@@ -666,3 +666,7 @@ body:has(.chat) .chatfab { display: none; }
   .quickday > .qhead, .quickday > p { grid-column: 1 / -1; }
   .quickday > .qclose { grid-column: 2; grid-row: 2 / span 20; border-top: 0; margin-top: 0; }
 }
+.quickday .qtitle { font-size: 1rem; margin: 12px 0 4px; padding-top: 10px; border-top: 1px solid var(--line); }
+.quickday .qclose { scroll-margin-top: 12px; }
+.quickday .qjump { display: inline-flex; align-items: center; min-height: 40px; font-size: .9rem; font-weight: 700; color: var(--gold); text-decoration: none; }
+@media (min-width: 1000px) and (pointer: coarse) { .quickday .qtitle { border-top: 0; margin-top: 0; padding-top: 0; } }

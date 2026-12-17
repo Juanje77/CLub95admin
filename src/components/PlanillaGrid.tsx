@@ -103,8 +103,8 @@ function QuickClose({ day, rows, grid, viewer, offline }: { day: GridDayCol; row
   if (day.closed) return <div className="qclose"><span className="chip ok">Caja cerrada ✓</span>{day.note ? <span className="muted"> · {day.note}</span> : null}</div>;
   if (!canEdit) return null;
   return (
-    <details className="qgroup qclose" open={day.date === grid.today}>
-      <summary>Cerrar la caja<span className="muted"> · ventas del día {formatARS(income)}</span></summary>
+    <section className="qgroup qclose" id="cerrar-caja" aria-label="Cerrar la caja">
+      <h3 className="qtitle">Cerrar la caja<span className="muted"> · ventas del día {formatARS(income)}</span></h3>
       <div className="qmoneygrid">
         {accounts.map((r) => <MoneyField key={r.key} label={r.label} value={val(r)} disabled={!canEdit} testId={`${r.testId}|${day.date}`} onSave={(n) => save(r, n)} />)}
         {change && <MoneyField label="Cambio dejado" value={val(change)} disabled={!canEdit} testId={`${change.testId}|${day.date}`} onSave={(n) => save(change, n)} />}
@@ -127,7 +127,7 @@ function QuickClose({ day, rows, grid, viewer, offline }: { day: GridDayCol; row
         <small>Después de cerrar no se puede editar</small>
       </button>
       {toast}
-    </details>
+    </section>
   );
 }
 
@@ -141,6 +141,17 @@ function QuickDay({ day, rows, grid, viewer, offline, onDay, canPrev, canNext, s
   day: GridDayCol; rows: RowDef[]; grid: MonthGrid; viewer: Viewer; offline: ReturnType<typeof useOfflineSave>; socios?: SociosData;
   onDay: (delta: number) => void; canPrev: boolean; canNext: boolean;
 }) {
+  // Qué secciones están abiertas: lo elige quien usa la pantalla y se recuerda (no se cierran solas al guardar).
+  const OPEN_KEY = "c95.quickOpen";
+  const [openMap, setOpenMap] = useState<Record<string, boolean>>({});
+  useEffect(() => { try { setOpenMap(JSON.parse(localStorage.getItem(OPEN_KEY) ?? "{}")); } catch { /* sin almacenamiento */ } }, []);
+  const isOpen = (title: string, dflt: boolean) => openMap[title] ?? dflt;
+  const setOpenState = (title: string, open: boolean) => setOpenMap((cur) => {
+    if (cur[title] === open) return cur;
+    const next = { ...cur, [title]: open };
+    try { localStorage.setItem(OPEN_KEY, JSON.stringify(next)); } catch { /* ignorar */ }
+    return next;
+  });
   const [local, setLocal] = useState<Record<string, number>>({});
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   // Cuando llega el valor del servidor igual al que se tocó, se suelta el valor local.
@@ -224,14 +235,17 @@ function QuickDay({ day, rows, grid, viewer, offline, onDay, canPrev, canNext, s
     <section className="card quickday" aria-label="Carga rápida del día">
       <div className="qhead">
         <button type="button" className="btn" disabled={!canPrev} onClick={() => onDay(-1)} aria-label="Día anterior">←</button>
-        <div><b>{day.date === grid.today ? "Hoy" : "Día"}</b> · {label}{day.closed ? " 🔒" : ""}</div>
+        <div style={{ textAlign: "center" }}><b>{day.date === grid.today ? "Hoy" : "Día"}</b> · {label}{day.closed ? " 🔒" : ""}
+          {!day.closed && visible.length > 0 && <div><a href="#cerrar-caja" className="qjump">Ir a Cerrar la caja ↓</a></div>}
+        </div>
         <button type="button" className="btn" disabled={!canNext} onClick={() => onDay(1)} aria-label="Día siguiente">→</button>
       </div>
       {visible.length === 0 ? (
         <p className="muted" style={{ margin: "8px 0 0" }}>{day.closed ? "Este día está cerrado: no se puede cambiar." : day.date > grid.today ? "Todavía no llegó este día." : "Este día solo lo puede cambiar el admin."}</p>
       ) : (
         visible.map((g) => (
-          <details key={g.title} className="qgroup" open={!me || g.title.startsWith(me) || visible.length <= 2}>
+          <details key={g.title} className="qgroup" open={isOpen(g.title, !me || g.title.startsWith(me) || visible.length <= 2)}
+            onToggle={(e) => setOpenState(g.title, (e.currentTarget as HTMLDetailsElement).open)}>
             <summary>{g.title}<span className="muted"> · {g.items.reduce((s, r) => s + value(r), 0)}</span></summary>
             {g.items.map((r) => {
               const v = value(r);
